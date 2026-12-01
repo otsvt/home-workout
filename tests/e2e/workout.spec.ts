@@ -1,4 +1,6 @@
 import { test, expect, type Page } from '@playwright/test'
+// Playwright captures this address from its own Vite process before workers start.
+test.use({ baseURL: process.env.FITNESS_TEST_URL })
 async function enroll(page:Page,programIndex=0){
   await page.goto('/')
   await page.getByRole('link',{name:'Программы',exact:true}).click()
