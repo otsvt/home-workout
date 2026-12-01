@@ -642,5 +642,17 @@
   "Раз в две недели": "Every two weeks",
   "Раз в 30 дней": "Every 30 days",
   "Сохранить напоминания": "Save reminders",
-  "Напоминания появляются внутри открытого приложения. По умолчанию — раз в неделю после последнего взвешивания.": "Reminders appear while the app is open. The default is one week after your last measurement."
+  "Напоминания появляются внутри открытого приложения. По умолчанию — раз в неделю после последнего взвешивания.": "Reminders appear while the app is open. The default is one week after your last measurement.",
+  "Значение ниже шкалы": "Below the displayed scale",
+  "Значение выше шкалы": "Above the displayed scale",
+  "Масса при нормальном ИМТ": "Weight in the healthy BMI range",
+  "С первого замера": "Since the first measurement",
+  "Динамика веса": "Weight trend",
+  "Замеров": "Measurements",
+  "Первый замер сохранён": "First measurement saved",
+  "График появится после второго взвешивания.": "Your chart will appear after the second measurement.",
+  "Добавьте первое взвешивание ниже.": "Add your first weight measurement below.",
+  "Напоминания о весе": "Weight reminders",
+  "Как читать показатели": "Understanding your measurements",
+  "Сохраните рост и возраст и добавьте вес для расчёта ИМТ.": "Save your height and age and add your weight to calculate BMI."
 }
