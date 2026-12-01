@@ -106,3 +106,24 @@ test('пятидневная программа запускается и сох
   await page.getByRole('link',{name:'Настройки',exact:true}).click()
   await expect(page.getByText('Понедельник–пятница. Суббота и воскресенье — выходные.',{exact:true})).toBeVisible()
 })
+
+
+test('обычные адреса: прямая ссылка, обновление и возврат назад',async({page})=>{
+  await page.goto('/programs')
+  await expect(page.getByRole('heading',{name:'Программы',exact:true})).toBeVisible()
+  await expect(page).toHaveURL(/\/programs$/)
+  await page.reload()
+  await expect(page.getByRole('heading',{name:'Программы',exact:true})).toBeVisible()
+  await page.getByRole('link',{name:'Календарь',exact:true}).click()
+  await expect(page).toHaveURL(/\/calendar$/)
+  await page.goBack()
+  await expect(page).toHaveURL(/\/programs$/)
+  await expect(page.getByRole('heading',{name:'Программы',exact:true})).toBeVisible()
+})
+test('старая ссылка с решёткой переводится на обычный путь с сохранением параметров',async({page})=>{
+  await page.goto('/#/history?session=legacy-session')
+  await expect(page).toHaveURL(/\/history\?session=legacy-session$/)
+  await expect(page.getByRole('heading',{name:'История тренировок',exact:true})).toBeVisible()
+  await page.reload()
+  await expect(page).toHaveURL(/\/history\?session=legacy-session$/)
+})
