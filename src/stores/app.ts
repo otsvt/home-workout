@@ -37,7 +37,7 @@ export const useAppStore = defineStore('app',()=>{
   const restoreEquipmentPreset=()=>change(s=>{
     if(s.sessions.some(session=>session.status==='active'))throw new Error('Сначала завершите текущую тренировку.')
     s.settings=withEquipmentPreset(s.settings)
-  },'Набор WB 26703378 выбран')
+  },'Исходные веса восстановлены')
   async function enroll(programId:string,days:number[],start=dateKey()) {
     return change(s=>{
       if(s.sessions.some(x=>x.status==='active'))throw new Error('Сначала завершите текущую тренировку.')
