@@ -54,10 +54,15 @@ export interface EquipmentSettings {
 }
 export interface Settings extends EquipmentSettings {
   language?: 'ru' | 'en'
+  bodyProfile?: BodyProfile
+  weightReminderDays?: number
+  bodyReminderSnoozedUntil?: string
   configured: boolean; preferredDays: number[]; sound: boolean; voice: boolean
   theme: 'dark' | 'light'; initialWeights: Record<string, number>
   equipmentPresetId?: 'wb-26703378' | 'custom'
 }
+export interface BodyProfile { heightCm: number; age: number; updatedOn: string }
+export interface ProgramBodySetup { heightCm: number; age: number; weightKg: number }
 export interface BodyMeasurement { id: string; date: string; weight: number }
 export interface AppState {
   schemaVersion: 1; revision: number; settings: Settings

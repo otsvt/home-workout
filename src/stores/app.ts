@@ -1,8 +1,9 @@
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
-import type { AppState, Effort, Settings } from '../domain/types'
+import type { AppState, Effort, Settings, ProgramBodySetup } from '../domain/types'
 import { LocalRepository, clone, emptyState, exportState, parseImport, validateSettings, validateState } from '../storage/repository'
-import { createEnrollment, dateKey, reschedule, uid } from '../domain/calendar'
+import { addDays, createEnrollment, dateKey, reschedule, uid } from '../domain/calendar'
+import { upsertMeasurement, validateBodyProfile, weightReminderOptions } from '../domain/bodyMetrics'
 import { programById } from '../data/programs'
 import { assessExercise, advanceTimer, completeSet, createSession, currentResult, finishSession, togglePause } from '../domain/session'
 import { migrateEquipment, withEquipmentPreset } from '../domain/equipment'
@@ -40,9 +41,14 @@ export const useAppStore = defineStore('app',()=>{
     if(s.sessions.some(session=>session.status==='active'))throw new Error('Сначала завершите текущую тренировку.')
     s.settings=withEquipmentPreset(s.settings)
   },'Исходные веса восстановлены')
-  async function enroll(programId:string,days:number[],start=dateKey()) {
+  async function enroll(programId:string,days:number[],start:string,body:ProgramBodySetup) {
     return change(s=>{
       if(s.sessions.some(x=>x.status==='active'))throw new Error('Сначала завершите текущую тренировку.')
+      const profile={heightCm:body.heightCm,age:body.age,updatedOn:dateKey()}
+      validateBodyProfile(profile)
+      s.measurements=upsertMeasurement(s.measurements,body.weightKg,dateKey(),uid(),dateKey())
+      s.settings.bodyProfile=profile
+      delete s.settings.bodyReminderSnoozedUntil
       s.enrollments.filter(e=>e.status==='active').forEach(e=>e.status='archived')
       s.settings.preferredDays=[...days]
       s.enrollments.push(createEnrollment(programById[programId]!,start,days))
@@ -85,10 +91,17 @@ export const useAppStore = defineStore('app',()=>{
   }
   const reset=()=>change(s=>{const settings=s.settings,revision=s.revision;Object.assign(s,emptyState(),{settings,revision})},'Прогресс удалён. Инвентарь и настройки сохранены.')
   const addMeasurement=(weight:number,date:string)=>change(s=>{
-    if(!Number.isFinite(weight)||weight<=0||weight>500)throw new Error('Масса тела должна быть от 0 до 500 кг.')
-    const existing=s.measurements.find(m=>m.date===date)
-    if(existing)existing.weight=weight;else s.measurements.push({id:uid(),date,weight})
-    s.measurements.sort((a,b)=>a.date.localeCompare(b.date))
+    s.measurements=upsertMeasurement(s.measurements,weight,date,uid(),dateKey())
+    delete s.settings.bodyReminderSnoozedUntil
   },'Замер сохранён')
-  return {state,ready,busy,error,notice,fatal,enrollment,program,active,next,init,change,configure,setLanguage,restoreEquipmentPreset,enroll,start,sessionAction,complete,assess,pause,tick,finish,move,importData,reset,addMeasurement,exportData:()=>exportState(state.value),currentResult}
+  const saveBodyProfile=(heightCm:number,age:number)=>change(s=>{
+    const profile={heightCm,age,updatedOn:dateKey()};validateBodyProfile(profile)
+    s.settings.bodyProfile=profile;delete s.settings.bodyReminderSnoozedUntil
+  },'Рост и возраст сохранены')
+  const setWeightReminder=(days:number)=>change(s=>{
+    if(!weightReminderOptions.some(value=>value===days))throw new Error('Выберите частоту напоминаний из списка.')
+    s.settings.weightReminderDays=days;delete s.settings.bodyReminderSnoozedUntil
+  },'Напоминания сохранены')
+  const snoozeBodyReminder=()=>change(s=>{s.settings.bodyReminderSnoozedUntil=addDays(dateKey(),1)})
+  return {state,ready,busy,error,notice,fatal,enrollment,program,active,next,init,change,configure,setLanguage,restoreEquipmentPreset,enroll,start,sessionAction,complete,assess,pause,tick,finish,move,importData,reset,addMeasurement,saveBodyProfile,setWeightReminder,snoozeBodyReminder,exportData:()=>exportState(state.value),currentResult}
 })

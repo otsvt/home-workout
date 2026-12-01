@@ -6,6 +6,7 @@ import { useRegisterSW } from 'virtual:pwa-register/vue'
 import { useAppStore } from './stores/app'
 import { signal } from './shared/audio'
 import LanguageSwitcher from './components/LanguageSwitcher.vue'
+import BodyReminder from './components/BodyReminder.vue'
 const store=useAppStore(),route=useRoute(),online=ref(navigator.onLine)
 const nav=[{path:'/',label:'Главная',icon:House},{path:'/programs',label:'Программы',icon:Dumbbell},{path:'/calendar',label:'Календарь',icon:CalendarDays},{path:'/history',label:'История',icon:History},{path:'/stats',label:'Статистика',icon:ChartNoAxesCombined},{path:'/exercises',label:'Упражнения',icon:BookOpen},{path:'/settings',label:'Настройки',icon:Settings}]
 const title=computed(()=>nav.find(n=>n.path===route.path)?.label??'Тренировка')
@@ -43,6 +44,7 @@ onBeforeUnmount(()=>{clearInterval(interval);window.removeEventListener('online'
         <div v-if="needRefresh" class="alert"><span>{{ $t("Доступно обновление приложения. История останется на устройстве.") }}</span><button v-if="!store.active" class="button secondary" @click="updateServiceWorker(true)"><RefreshCw :size="16"/>{{ $t("Обновить") }}</button><span v-else class="meta">{{ $t("Обновите после завершения занятия.") }}</span></div>
         <div v-if="offlineReady" class="alert"><span>{{ $t("Приложение готово к работе без интернета.") }}</span><button class="icon-button" :aria-label="$t(&quot;Закрыть уведомление&quot;)" @click="offlineReady=false"><X :size="18"/></button></div>
         <div v-if="store.notice" class="toast" role="status"><Check :size="18"/><span>{{$t(store.notice)}}</span><button class="icon-button" :aria-label="$t(&quot;Закрыть уведомление&quot;)" @click="store.notice=''"><X :size="16"/></button></div>
+        <BodyReminder v-if="store.ready&&!store.active"/>
         <RouterView v-if="store.ready"/>
         <div v-else-if="!store.fatal" class="empty panel">{{ $t("Загрузка…") }}</div>
       </main>

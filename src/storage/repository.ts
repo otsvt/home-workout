@@ -3,6 +3,7 @@ import type { AppState, Settings } from '../domain/types'
 import { programById, templateById } from '../data/programs'
 import { exerciseById } from '../data/exercises'
 import { equipmentPreset, presetEquipment } from '../data/equipment'
+import { isBodyDate, validateBodyProfile, weightReminderOptions } from '../domain/bodyMetrics'
 
 export const defaultSettings = ():Settings => ({...presetEquipment(),configured:true,equipmentPresetId:equipmentPreset.id,preferredDays:[],sound:true,voice:false,theme:'dark',initialWeights:{},language:'ru'})
 export const emptyState = ():AppState => ({schemaVersion:1,revision:0,settings:defaultSettings(),enrollments:[],sessions:[],measurements:[]})
@@ -39,6 +40,9 @@ const unique = (items:any[]) => new Set(items).size===items.length
 export function validateSettings(s:any):asserts s is Settings {
   assert(object(s),'Настройки отсутствуют.')
   assert(s.language===undefined||s.language==='ru'||s.language==='en')
+  if(s.bodyProfile!==undefined)validateBodyProfile(s.bodyProfile)
+  assert(s.weightReminderDays===undefined||weightReminderOptions.some(days=>days===s.weightReminderDays))
+  assert(s.bodyReminderSnoozedUntil===undefined||isBodyDate(s.bodyReminderSnoozedUntil))
   assert(boolean(s.configured)&&boolean(s.sound)&&boolean(s.voice)&&['dark','light'].includes(s.theme))
   assert(s.equipmentPresetId===undefined||['wb-26703378','custom'].includes(s.equipmentPresetId))
   assert(['kg','lb'].includes(s.weightUnit)&&number(s.barbellWeight,100)&&s.barbellWeight>0)

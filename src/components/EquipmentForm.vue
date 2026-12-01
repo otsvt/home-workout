@@ -24,6 +24,9 @@ async function save(){
     form.value.preferredDays=[...store.state.settings.preferredDays]
     form.value.initialWeights={...store.state.settings.initialWeights}
     form.value.language=store.state.settings.language??'ru'
+    form.value.bodyProfile=store.state.settings.bodyProfile
+    form.value.weightReminderDays=store.state.settings.weightReminderDays
+    form.value.bodyReminderSnoozedUntil=store.state.settings.bodyReminderSnoozedUntil
     await store.configure(form.value)
   }catch{message.value='Проверьте веса: только положительные числа, количество блинов — целое от 0 до 20. Веса гантелей разделяйте точкой с запятой.'}
 }
