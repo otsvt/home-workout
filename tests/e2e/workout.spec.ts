@@ -4,7 +4,7 @@ async function enroll(page:Page,programIndex=0){
   await page.getByRole('link',{name:'Программы',exact:true}).click()
   await page.getByRole('button',{name:'Посмотреть и начать'}).nth(programIndex).click()
   const dialog=page.getByRole('dialog')
-  await dialog.getByRole('button',{name:'Сохранить инвентарь',exact:true}).click()
+  await expect(dialog.getByRole('heading',{name:'Ваш инвентарь'})).toHaveCount(0)
   await dialog.getByRole('button',{name:'Начать программу',exact:true}).click()
   await page.getByRole('button',{name:'Начать тренировку',exact:true}).click()
   await expect(page.getByRole('button',{name:'Этап выполнен'})).toBeVisible()

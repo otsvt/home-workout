@@ -2,8 +2,9 @@ import Dexie, { type Table } from 'dexie'
 import type { AppState, Settings } from '../domain/types'
 import { programById, templateById } from '../data/programs'
 import { exerciseById } from '../data/exercises'
+import { equipmentPreset, presetEquipment } from '../data/equipment'
 
-export const defaultSettings = ():Settings => ({configured:false,barbellWeight:20,availablePlates:[{weight:1.25,count:2},{weight:2.5,count:2},{weight:5,count:2}],availableDumbbellWeights:[2,4,6,8,10],weightUnit:'kg',preferredDays:[],sound:true,voice:false,theme:'dark',initialWeights:{}})
+export const defaultSettings = ():Settings => ({...presetEquipment(),configured:true,equipmentPresetId:equipmentPreset.id,preferredDays:[],sound:true,voice:false,theme:'dark',initialWeights:{}})
 export const emptyState = ():AppState => ({schemaVersion:1,revision:0,settings:defaultSettings(),enrollments:[],sessions:[],measurements:[]})
 export const clone = <T>(value:T):T => JSON.parse(JSON.stringify(value))
 export interface StateRepository { load():Promise<AppState>; save(state:AppState,expectedRevision:number):Promise<void> }
@@ -38,6 +39,7 @@ const unique = (items:any[]) => new Set(items).size===items.length
 export function validateSettings(s:any):asserts s is Settings {
   assert(object(s),'Настройки отсутствуют.')
   assert(boolean(s.configured)&&boolean(s.sound)&&boolean(s.voice)&&['dark','light'].includes(s.theme))
+  assert(s.equipmentPresetId===undefined||['wb-26703378','custom'].includes(s.equipmentPresetId))
   assert(['kg','lb'].includes(s.weightUnit)&&number(s.barbellWeight,100)&&s.barbellWeight>0)
   assert(Array.isArray(s.availablePlates)&&s.availablePlates.length<=12)
   assert(s.availablePlates.every((p:any)=>object(p)&&number(p.weight,50)&&p.weight>0&&integer(p.count,20)))

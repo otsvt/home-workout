@@ -5,6 +5,7 @@ import { LocalRepository, clone, emptyState, exportState, parseImport, validateS
 import { createEnrollment, dateKey, reschedule, uid } from '../domain/calendar'
 import { programById } from '../data/programs'
 import { assessExercise, advanceTimer, completeSet, createSession, currentResult, finishSession, togglePause } from '../domain/session'
+import { migrateEquipment, withEquipmentPreset } from '../domain/equipment'
 
 const repository = new LocalRepository()
 export const useAppStore = defineStore('app',()=>{
@@ -13,7 +14,12 @@ export const useAppStore = defineStore('app',()=>{
   const program=computed(()=>enrollment.value?programById[enrollment.value.programId]:undefined)
   const active=computed(()=>state.value.sessions.find(s=>s.status==='active'))
   const next=computed(()=>enrollment.value?.scheduledWorkouts.find(s=>s.status==='upcoming'))
-  async function init(){try{state.value=await repository.load(); applyTheme();ready.value=true}catch(e){fatal.value=true;error.value=`Не удалось открыть хранилище. Данные не перезаписаны. ${e instanceof Error?e.message:''}`}}
+  async function init(){try{
+    const loaded=await repository.load()
+    const migrated=migrateEquipment(loaded.settings,loaded.sessions.some(s=>s.status==='active'))
+    if(migrated){const revision=loaded.revision;loaded.settings=migrated;loaded.revision++;validateState(loaded);await repository.save(loaded,revision)}
+    state.value=loaded;applyTheme();ready.value=true
+  }catch(e){fatal.value=true;error.value=`Не удалось открыть хранилище. Данные не перезаписаны. ${e instanceof Error?e.message:''}`}}
   function applyTheme(){document.documentElement.dataset.theme=state.value.settings.theme}
   async function change(fn:(draft:AppState)=>void, message='') {
     if(busy.value||!ready.value)return false
@@ -28,6 +34,10 @@ export const useAppStore = defineStore('app',()=>{
     finally{busy.value=false}
   }
   async function configure(settings:Settings){validateSettings(settings);return change(s=>{s.settings=clone(settings)},'Настройки сохранены')}
+  const restoreEquipmentPreset=()=>change(s=>{
+    if(s.sessions.some(session=>session.status==='active'))throw new Error('Сначала завершите текущую тренировку.')
+    s.settings=withEquipmentPreset(s.settings)
+  },'Набор WB 26703378 выбран')
   async function enroll(programId:string,days:number[],start=dateKey()) {
     return change(s=>{
       if(s.sessions.some(x=>x.status==='active'))throw new Error('Сначала завершите текущую тренировку.')
@@ -56,7 +66,11 @@ export const useAppStore = defineStore('app',()=>{
     if((session.setEndsAt!==null&&now>=session.setEndsAt)||(session.activePhase==='rest'&&session.restRemaining===null&&session.restEndsAt!==null&&now>=session.restEndsAt)||(session.activePhase==='warmup'&&session.phaseEndsAt!==null&&now>=session.phaseEndsAt))return sessionAction(s=>{advanceTimer(s,now)})
     return false
   }
-  const finish=()=>sessionAction((session,s)=>{finishSession(session,s.enrollments.find(e=>e.id===session.enrollmentId)!)})
+  const finish=()=>sessionAction((session,s)=>{
+    finishSession(session,s.enrollments.find(e=>e.id===session.enrollmentId)!)
+    const migrated=migrateEquipment(s.settings,false)
+    if(migrated)s.settings=migrated
+  })
   const move=(scheduledId:string,date:string)=>change(s=>{
     const en=s.enrollments.find(e=>e.status==='active')
     if(!en)throw new Error('Нет активной программы.')
@@ -74,5 +88,5 @@ export const useAppStore = defineStore('app',()=>{
     if(existing)existing.weight=weight;else s.measurements.push({id:uid(),date,weight})
     s.measurements.sort((a,b)=>a.date.localeCompare(b.date))
   },'Замер сохранён')
-  return {state,ready,busy,error,notice,fatal,enrollment,program,active,next,init,change,configure,enroll,start,sessionAction,complete,assess,pause,tick,finish,move,importData,reset,addMeasurement,exportData:()=>exportState(state.value),currentResult}
+  return {state,ready,busy,error,notice,fatal,enrollment,program,active,next,init,change,configure,restoreEquipmentPreset,enroll,start,sessionAction,complete,assess,pause,tick,finish,move,importData,reset,addMeasurement,exportData:()=>exportState(state.value),currentResult}
 })

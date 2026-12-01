@@ -5,11 +5,19 @@ import { addDays, createEnrollment, reschedule, weekDates } from '../../src/doma
 import { availableWeights, nextLoad, periodSets } from '../../src/domain/progression'
 import { advanceTimer, assessExercise, completeSet, createSession, currentResult, elapsedSeconds, finishSession, remainingSeconds, sessionStats, startRest, togglePause } from '../../src/domain/session'
 import { clone, emptyState, exportState, LocalRepository, parseImport } from '../../src/storage/repository'
-import type { ExerciseResult } from '../../src/domain/types'
+import type { ExerciseResult, Settings } from '../../src/domain/types'
 import { estimateWorkoutDuration, workoutTiming } from '../../src/domain/duration'
+import { equipmentPreset } from '../../src/data/equipment'
+import { migrateEquipment, withEquipmentPreset } from '../../src/domain/equipment'
+
+function testSettings():Settings {
+  return {...emptyState().settings,equipmentPresetId:'custom',barbellWeight:20,
+    availablePlates:[{weight:1.25,count:2},{weight:2.5,count:2},{weight:5,count:2}],
+    availableDumbbellWeights:[2,4,6,8,10]}
+}
 
 function fixture(program=programs[0]!,week=1){
-  const state=emptyState();state.settings.configured=true
+  const state=emptyState();state.settings=testSettings()
   const enrollment=createEnrollment(program,'2026-11-30');state.enrollments.push(enrollment)
   const scheduled=enrollment.scheduledWorkouts[(week-1)*program.workoutsPerWeek]!
   const session=createSession(state,enrollment,scheduled,1_800_000_000_000)
@@ -78,7 +86,7 @@ describe('Готовые программы и календарь',()=>{
   })
 })
 describe('Прогрессия',()=>{
-  const e=exerciseById['floor-press']!,plan=programs[0]!.workoutTemplates[0]!.exercises[1]!,settings=emptyState().settings
+  const e=exerciseById['floor-press']!,plan=programs[0]!.workoutTemplates[0]!.exercises[1]!,settings=testSettings()
   it('начинает с нижней границы и минимального доступного веса',()=>{
     expect(nextLoad(e,plan,undefined,settings)).toMatchObject({targetReps:8,workingWeight:2})
   })
@@ -220,5 +228,52 @@ describe('IndexedDB и резервные копии',()=>{
     expect(()=>parseImport(exportState(invalid))).toThrow()
     const duplicate=clone(state);duplicate.enrollments[0]!.scheduledWorkouts[1]!.date=duplicate.enrollments[0]!.scheduledWorkouts[0]!.date
     expect(()=>parseImport(exportState(duplicate))).toThrow()
+  })
+})
+
+describe('Набор WB 26703378',()=>{
+  it('настроен по умолчанию и не требует заполнения формы',()=>{
+    const settings=emptyState().settings
+    expect(settings.configured).toBe(true)
+    expect(settings.equipmentPresetId).toBe('wb-26703378')
+    expect(settings.availablePlates).toEqual([{weight:3,count:8}])
+    expect(settings.barbellWeight).toBe(1)
+    expect(availableWeights(exerciseById['floor-press']!,settings)).toEqual([0.5,6.5,12.5])
+    expect(availableWeights(exerciseById.deadlift!,settings)).toEqual([1,7,13,19,25])
+  })
+  it('собирает две одинаковые гантели из имеющихся восьми дисков',()=>{
+    const settings=emptyState().settings,plates=settings.availablePlates[0]!
+    for(const weight of settings.availableDumbbellWeights){
+      const discsPerSide=(weight-equipmentPreset.dumbbellHandleWeight)/(2*plates.weight)
+      expect(Number.isInteger(discsPerSide)).toBe(true)
+      expect(discsPerSide*4).toBeLessThanOrEqual(plates.count)
+      expect(weight).toBeLessThanOrEqual(equipmentPreset.maxDumbbellWeight)
+    }
+  })
+  it('заменяет старые заводские значения, сохраняя тему и расписание',()=>{
+    const legacy={...testSettings(),equipmentPresetId:undefined,configured:false,theme:'light' as const,preferredDays:[1,2,3,4,5]}
+    const next=migrateEquipment(legacy,false)!
+    expect(next.barbellWeight).toBe(1)
+    expect(next.theme).toBe('light')
+    expect(next.preferredDays).toEqual([1,2,3,4,5])
+    expect(next.configured).toBe(true)
+  })
+  it('не меняет инвентарь внутри активной тренировки',()=>{
+    expect(migrateEquipment({...testSettings(),equipmentPresetId:undefined},true)).toBeNull()
+  })
+  it('сохраняет пользовательские настройки и не применяет набор повторно',()=>{
+    const custom={...testSettings(),equipmentPresetId:undefined,barbellWeight:10}
+    expect(migrateEquipment(custom,false)).toMatchObject({barbellWeight:10,equipmentPresetId:'custom'})
+    expect(migrateEquipment({...custom,equipmentPresetId:'custom'},false)).toBeNull()
+    const restored=withEquipmentPreset(custom)
+    expect(restored.equipmentPresetId).toBe('wb-26703378')
+    expect(migrateEquipment(restored,false)).toBeNull()
+  })
+  it('не повышает автоматически вес на слишком большой шаг дисков набора',()=>{
+    const settings=emptyState().settings,p=previous({workingWeight:6.5,targetReps:12})
+    p.results.forEach(r=>{r.weight=6.5;r.actualReps=12})
+    const result=nextLoad(exerciseById['floor-press']!,programs[0]!.workoutTemplates[0]!.exercises[1]!,p,settings)
+    expect(result.workingWeight).toBe(6.5)
+    expect(result.recommendation).toContain('больше чем на 10%')
   })
 })
