@@ -41,7 +41,8 @@ export const useAppStore = defineStore('app',()=>{
     if(!s.settings.configured)throw new Error('Сначала укажите доступный инвентарь в настройках.')
     const en=s.enrollments.find(e=>e.status==='active'),scheduled=en?.scheduledWorkouts.find(w=>w.status==='upcoming')
     if(!en||!scheduled)throw new Error('Сначала выберите программу.')
-    if(scheduled.date!==dateKey()) reschedule(en,scheduled.id,dateKey(),s.settings.preferredDays.length?s.settings.preferredDays:programById[en.programId]!.schedule)
+    const currentProgram=programById[en.programId]!
+    if(scheduled.date!==dateKey()) reschedule(en,scheduled.id,dateKey(),currentProgram.fixedSchedule?currentProgram.schedule:s.settings.preferredDays.length?s.settings.preferredDays:currentProgram.schedule,dateKey(),currentProgram.fixedSchedule)
     const session=createSession(s,en,scheduled);scheduled.sessionId=session.id;s.sessions.push(session)
   })}
   async function sessionAction(fn:(session:NonNullable<typeof active.value>,state:AppState)=>void) {return change(s=>{const session=s.sessions.find(x=>x.status==='active');if(session)fn(session,s)})}
@@ -59,7 +60,8 @@ export const useAppStore = defineStore('app',()=>{
   const move=(scheduledId:string,date:string)=>change(s=>{
     const en=s.enrollments.find(e=>e.status==='active')
     if(!en)throw new Error('Нет активной программы.')
-    reschedule(en,scheduledId,date,s.settings.preferredDays.length?s.settings.preferredDays:programById[en.programId]!.schedule)
+    const currentProgram=programById[en.programId]!
+    reschedule(en,scheduledId,date,currentProgram.fixedSchedule?currentProgram.schedule:s.settings.preferredDays.length?s.settings.preferredDays:currentProgram.schedule,dateKey(),currentProgram.fixedSchedule)
   },'Календарь перенесён с сохранением порядка занятий')
   async function importData(text:string) {
     const imported=parseImport(text)

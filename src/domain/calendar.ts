@@ -10,6 +10,7 @@ export function createEnrollment(program: Program, start: string, preferredDays:
   if (!/^\d{4}-\d{2}-\d{2}$/.test(start) || dateKey(parseDate(start)) !== start) throw new Error('Некорректная дата начала.')
   const days = [...new Set(preferredDays)].sort((a,b)=>a-b)
   if (days.length !== program.workoutsPerWeek || days.some(d=>d<0||d>6)) throw new Error(`Выберите ${program.workoutsPerWeek} разных дня недели.`)
+  if (program.fixedSchedule && days.some(day=>!program.schedule.includes(day))) throw new Error('В этой программе тренировки с понедельника по пятницу. Суббота и воскресенье — выходные.')
   const scheduledWorkouts: ScheduledWorkout[] = []
   let date = start
   while (scheduledWorkouts.length < program.durationWeeks * program.workoutsPerWeek) {
@@ -21,8 +22,9 @@ export function createEnrollment(program: Program, start: string, preferredDays:
   }
   return {id:uid(),programId:program.id,startedAt:start,currentWeek:1,currentWorkout:1,status:'active',scheduledWorkouts}
 }
-export function reschedule(enrollment: ProgramEnrollment, scheduledId: string, newDate: string, days: number[], today = dateKey()) {
+export function reschedule(enrollment: ProgramEnrollment, scheduledId: string, newDate: string, days: number[], today = dateKey(), weekdaysOnly = false) {
   if (newDate < today || dateKey(parseDate(newDate)) !== newDate) throw new Error('Выберите сегодняшнюю или будущую дату.')
+  if (weekdaysOnly && [0,6].includes(parseDate(newDate).getDay())) throw new Error('Суббота и воскресенье — выходные. Выберите будний день.')
   const index = enrollment.scheduledWorkouts.findIndex(s=>s.id===scheduledId)
   const item = enrollment.scheduledWorkouts[index]
   if (!item || item.status !== 'upcoming' || item.sessionId) throw new Error('Перенести можно только не начатое занятие.')

@@ -6,6 +6,7 @@ import { availableWeights, nextLoad, periodSets } from '../../src/domain/progres
 import { advanceTimer, assessExercise, completeSet, createSession, currentResult, elapsedSeconds, finishSession, remainingSeconds, sessionStats, startRest, togglePause } from '../../src/domain/session'
 import { clone, emptyState, exportState, LocalRepository, parseImport } from '../../src/storage/repository'
 import type { ExerciseResult } from '../../src/domain/types'
+import { estimateWorkoutDuration, workoutTiming } from '../../src/domain/duration'
 
 function fixture(program=programs[0]!,week=1){
   const state=emptyState();state.settings.configured=true
@@ -21,7 +22,7 @@ function previous(overrides:Partial<ExerciseResult>={}):ExerciseResult {
 describe('Готовые программы и календарь',()=>{
   it.each(programs)('$name — полный цикл на 8 недель',p=>{
     const en=createEnrollment(p,'2026-11-30')
-    expect(en.scheduledWorkouts).toHaveLength(p.id==='full-body'?24:32)
+    expect(en.scheduledWorkouts).toHaveLength(p.durationWeeks*p.workoutsPerWeek)
     expect(new Set(en.scheduledWorkouts.map(w=>w.date)).size).toBe(en.scheduledWorkouts.length)
     for(let week=1;week<=8;week++)expect(en.scheduledWorkouts.filter(w=>w.week===week)).toHaveLength(p.workoutsPerWeek)
     expect(en.scheduledWorkouts.at(-1)!.date<='2027-01-24').toBe(true)
@@ -52,6 +53,28 @@ describe('Готовые программы и календарь',()=>{
   it('вычисляет недели в локальных календарных датах',()=>{
     expect(weekDates('2026-12-06')).toEqual(['2026-11-30','2026-12-01','2026-12-02','2026-12-03','2026-12-04','2026-12-05','2026-12-06'])
     expect(addDays('2026-12-31',1)).toBe('2027-01-01')
+  })
+  it('пятидневка содержит 40 занятий только по будням',()=>{
+    const p=programs.find(p=>p.id==='five-day')!,en=createEnrollment(p,'2026-11-30')
+    expect(en.scheduledWorkouts).toHaveLength(40)
+    expect(p.schedule).toEqual([1,2,3,4,5])
+    expect(en.scheduledWorkouts.every(w=>![0,6].includes(new Date(`${w.date}T12:00:00`).getDay()))).toBe(true)
+    expect(()=>createEnrollment(p,'2026-11-30',[1,2,3,4,6])).toThrow('выходные')
+    expect(()=>reschedule(en,en.scheduledWorkouts[0]!.id,'2026-12-05',p.schedule,'2026-11-30',true)).toThrow('выходные')
+    reschedule(en,en.scheduledWorkouts[0]!.id,'2026-12-04',p.schedule,'2026-11-30',true)
+    expect(en.scheduledWorkouts[1]!.date).toBe('2026-12-07')
+  })
+  it('время пятидневки учитывает разминку, отдых, обе стороны и смену весов',()=>{
+    const p=programs.find(p=>p.id==='five-day')!
+    for(const t of p.workoutTemplates){
+      const timing=workoutTiming(t,2)
+      expect(timing.totalSeconds/60).toBeGreaterThanOrEqual(55)
+      expect(timing.totalSeconds/60).toBeLessThanOrEqual(65)
+      expect(timing.warmupSeconds).toBeGreaterThanOrEqual(360)
+      expect(timing.restSeconds).toBeGreaterThan(1000)
+      expect(estimateWorkoutDuration(t,1)).toBeLessThan(estimateWorkoutDuration(t,2))
+      expect(estimateWorkoutDuration(t,5)).toBe(estimateWorkoutDuration(t,1))
+    }
   })
 })
 describe('Прогрессия',()=>{
@@ -184,6 +207,11 @@ describe('IndexedDB и резервные копии',()=>{
     await expect(repo.save(s,0)).rejects.toThrow('другой вкладке');repo.close()
   })
   it('экспорт и импорт сохраняют все данные',()=>{const {state}=fixture();expect(parseImport(exportState(state))).toEqual(state)})
+  it('пятидневка сохраняется и импортируется после 32-го занятия',()=>{
+    const {state,enrollment}=fixture(programs.find(p=>p.id==='five-day')!,8)
+    enrollment.currentWeek=8;enrollment.currentWorkout=36
+    expect(parseImport(exportState(state)).enrollments[0]!.currentWorkout).toBe(36)
+  })
   it('отклоняет битый JSON, чужой формат и повреждённые результаты',()=>{
     expect(()=>parseImport('{')).toThrow();expect(()=>parseImport('{}')).toThrow()
     const {state}=fixture();const bad=clone(state);bad.sessions[0]!.draftWeight=-1

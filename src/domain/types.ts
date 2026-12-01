@@ -14,12 +14,12 @@ export interface WorkoutExercise {
 }
 export interface WorkoutTemplate {
   id: string; name: string; description: string; muscleGroups: string[]
-  exercises: WorkoutExercise[]; estimatedDuration: number
+  exercises: WorkoutExercise[]; estimatedDuration: number; durationEstimate?: 'detailed'
 }
 export interface Program {
   id: string; name: string; description: string; difficulty: string; durationWeeks: number
   workoutsPerWeek: number; equipment: Equipment[]; workoutTemplates: WorkoutTemplate[]
-  schedule: number[]; progressionRules: string
+  schedule: number[]; progressionRules: string; fixedSchedule?: boolean
 }
 export interface ScheduledWorkout {
   id: string; date: string; week: number; sequence: number; workoutTemplateId: string

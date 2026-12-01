@@ -52,12 +52,14 @@ export function validateState(s:any):asserts s is AppState {
   assert(unique(s.enrollments.map((e:any)=>e.id))&&unique(s.sessions.map((e:any)=>e.id)))
   assert(s.enrollments.filter((e:any)=>e.status==='active').length<=1&&s.sessions.filter((e:any)=>e.status==='active').length<=1)
   for(const en of s.enrollments){
-    assert(object(en)&&string(en.id)&&programById[en.programId]&&date(en.startedAt)&&['active','completed','archived'].includes(en.status)&&integer(en.currentWeek,8)&&en.currentWeek>=1&&integer(en.currentWorkout,32)&&en.currentWorkout>=1)
+    assert(object(en)&&string(en.id)&&programById[en.programId]&&date(en.startedAt)&&['active','completed','archived'].includes(en.status)&&integer(en.currentWeek,8)&&en.currentWeek>=1)
     const p=programById[en.programId]!
+    assert(integer(en.currentWorkout,p.durationWeeks*p.workoutsPerWeek)&&en.currentWorkout>=1)
     assert(Array.isArray(en.scheduledWorkouts)&&en.scheduledWorkouts.length===p.durationWeeks*p.workoutsPerWeek&&unique(en.scheduledWorkouts.map((w:any)=>w.id)))
     en.scheduledWorkouts.forEach((w:any,i:number)=>{
       assert(object(w)&&string(w.id)&&date(w.date)&&w.sequence===i+1&&w.week===Math.floor(i/p.workoutsPerWeek)+1&&w.workoutTemplateId===p.workoutTemplates[i%p.workoutsPerWeek]!.id&&['upcoming','completed','partial'].includes(w.status))
       if(i>0)assert(w.date>en.scheduledWorkouts[i-1].date,'В календаре нарушена последовательность занятий.')
+      if(p.fixedSchedule)assert(p.schedule.includes(new Date(`${w.date}T12:00:00Z`).getUTCDay()),'Занятия этой программы должны приходиться на будние дни.')
       if(w.sessionId)assert(s.sessions.some((x:any)=>x.id===w.sessionId&&x.enrollmentId===en.id&&x.scheduledId===w.id))
     })
   }
