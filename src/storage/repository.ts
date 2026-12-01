@@ -4,7 +4,7 @@ import { programById, templateById } from '../data/programs'
 import { exerciseById } from '../data/exercises'
 import { equipmentPreset, presetEquipment } from '../data/equipment'
 
-export const defaultSettings = ():Settings => ({...presetEquipment(),configured:true,equipmentPresetId:equipmentPreset.id,preferredDays:[],sound:true,voice:false,theme:'dark',initialWeights:{}})
+export const defaultSettings = ():Settings => ({...presetEquipment(),configured:true,equipmentPresetId:equipmentPreset.id,preferredDays:[],sound:true,voice:false,theme:'dark',initialWeights:{},language:'ru'})
 export const emptyState = ():AppState => ({schemaVersion:1,revision:0,settings:defaultSettings(),enrollments:[],sessions:[],measurements:[]})
 export const clone = <T>(value:T):T => JSON.parse(JSON.stringify(value))
 export interface StateRepository { load():Promise<AppState>; save(state:AppState,expectedRevision:number):Promise<void> }
@@ -38,6 +38,7 @@ const nullableNumber = (x:any) => x===null||number(x,1e15)
 const unique = (items:any[]) => new Set(items).size===items.length
 export function validateSettings(s:any):asserts s is Settings {
   assert(object(s),'Настройки отсутствуют.')
+  assert(s.language===undefined||s.language==='ru'||s.language==='en')
   assert(boolean(s.configured)&&boolean(s.sound)&&boolean(s.voice)&&['dark','light'].includes(s.theme))
   assert(s.equipmentPresetId===undefined||['wb-26703378','custom'].includes(s.equipmentPresetId))
   assert(['kg','lb'].includes(s.weightUnit)&&number(s.barbellWeight,100)&&s.barbellWeight>0)

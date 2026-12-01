@@ -23,6 +23,7 @@ async function save(){
     validateSettings(form.value)
     form.value.preferredDays=[...store.state.settings.preferredDays]
     form.value.initialWeights={...store.state.settings.initialWeights}
+    form.value.language=store.state.settings.language??'ru'
     await store.configure(form.value)
   }catch{message.value='Проверьте веса: только положительные числа, количество блинов — целое от 0 до 20. Веса гантелей разделяйте точкой с запятой.'}
 }
@@ -45,13 +46,13 @@ async function restorePreset(){
 </script>
 <template>
   <form class="stack" @submit.prevent="save">
-    <h2>Инвентарь</h2>
-    <label>Единицы измерения<select v-model="form.weightUnit" @change="changeUnit"><option value="kg">Килограммы</option><option value="lb">Фунты</option></select></label>
-    <div class="two-col"><label>Вес грифа штанги без дисков, {{form.weightUnit==='kg'?'кг':'фунт.'}}<input v-model.number="bar" type="number" min="0.1" step="0.01" required @change="changed"/></label><label>Доступные веса одной гантели, {{form.weightUnit==='kg'?'кг':'фунт.'}}<input v-model="dumbbells" placeholder="0,5; 6,5; 12,5" required @change="changed"/><span class="help">Варианты с одинаковой нагрузкой с обеих сторон, через ;</span></label></div>
-    <div><h3>Блины для штанги</h3><p class="help">Количество отдельных блинов. На гриф устанавливаются одинаковые пары.</p><div v-for="(plate,i) in plates" :key="i" class="plate-row"><label>Вес одного блина<input v-model.number="plate.weight" type="number" min="0.1" step="0.01" @change="changed"/></label><label>Количество<input v-model.number="plate.count" type="number" min="0" max="20" step="1" @change="changed"/></label><button type="button" class="button text-button" :disabled="store.busy" :aria-label="`Удалить блины ${plate.weight}`" @click="plates.splice(i,1);changed()">Удалить</button></div><button type="button" class="button secondary" :disabled="plates.length>=12||store.busy" @click="plates.push({weight:1,count:2});changed()">Добавить блины</button></div>
-    <button v-if="!usingPreset" type="button" class="button secondary" :disabled="store.busy||!!store.active" @click="restorePreset">Восстановить исходные веса</button>
-    <div class="divider"></div><h2>Приложение</h2><div class="two-col"><label>Тема<select v-model="form.theme" @change="changed"><option value="dark">Тёмная</option><option value="light">Светлая</option></select></label><div class="stack compact"><label class="check-label"><input v-model="form.sound" type="checkbox" @change="changed"/>Звуковой сигнал</label><label class="check-label"><input v-model="form.voice" type="checkbox" @change="changed"/>Голосовое сопровождение</label></div></div><p class="help">Голос зависит от доступности русского голоса в браузере. Звук активируется после нажатия кнопки занятия.</p>
-    <p v-if="message" class="field-error" role="alert">{{message}}</p>
-    <button class="button primary" type="submit" :disabled="store.busy">Сохранить настройки</button>
+    <h2>{{ $t("Инвентарь") }}</h2>
+    <label>{{ $t("Единицы измерения") }}<select v-model="form.weightUnit" @change="changeUnit"><option value="kg">{{ $t("Килограммы") }}</option><option value="lb">{{ $t("Фунты") }}</option></select></label>
+    <div class="two-col"><label>{{ $t("Вес грифа штанги без дисков,") }} {{$t(form.weightUnit==='kg'?'кг':'фунт.')}}<input v-model.number="bar" type="number" min="0.1" step="0.01" required @change="changed"/></label><label>{{ $t("Доступные веса одной гантели,") }} {{$t(form.weightUnit==='kg'?'кг':'фунт.')}}<input v-model="dumbbells" :placeholder="$locale==='en'?'0.5; 6.5; 12.5':'0,5; 6,5; 12,5'" required @change="changed"/><span class="help">{{ $t("Варианты с одинаковой нагрузкой с обеих сторон, через ;") }}</span></label></div>
+    <div><h3>{{ $t("Блины для штанги") }}</h3><p class="help">{{ $t("Количество отдельных блинов. На гриф устанавливаются одинаковые пары.") }}</p><div v-for="(plate,i) in plates" :key="i" class="plate-row"><label>{{ $t("Вес одного блина") }}<input v-model.number="plate.weight" type="number" min="0.1" step="0.01" @change="changed"/></label><label>{{ $t("Количество") }}<input v-model.number="plate.count" type="number" min="0" max="20" step="1" @change="changed"/></label><button type="button" class="button text-button" :disabled="store.busy" :aria-label="$t(`Удалить блины ${plate.weight}`)" @click="plates.splice(i,1);changed()">{{ $t("Удалить") }}</button></div><button type="button" class="button secondary" :disabled="plates.length>=12||store.busy" @click="plates.push({weight:1,count:2});changed()">{{ $t("Добавить блины") }}</button></div>
+    <button v-if="!usingPreset" type="button" class="button secondary" :disabled="store.busy||!!store.active" @click="restorePreset">{{ $t("Восстановить исходные веса") }}</button>
+    <div class="divider"></div><h2>{{ $t("Приложение") }}</h2><div class="two-col"><label>{{ $t("Тема") }}<select v-model="form.theme" @change="changed"><option value="dark">{{ $t("Тёмная") }}</option><option value="light">{{ $t("Светлая") }}</option></select></label><div class="stack compact"><label class="check-label"><input v-model="form.sound" type="checkbox" @change="changed"/>{{ $t("Звуковой сигнал") }}</label><label class="check-label"><input v-model="form.voice" type="checkbox" @change="changed"/>{{ $t("Голосовое сопровождение") }}</label></div></div><p class="help">{{ $t("Голос зависит от доступности голоса выбранного языка в браузере. Звук активируется после нажатия кнопки занятия.") }}</p>
+    <p v-if="message" class="field-error" role="alert">{{$t(message)}}</p>
+    <button class="button primary" type="submit" :disabled="store.busy">{{ $t("Сохранить настройки") }}</button>
   </form>
 </template>

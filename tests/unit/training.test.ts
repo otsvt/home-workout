@@ -4,7 +4,7 @@ import { exercises, exerciseById } from '../../src/data/exercises'
 import { addDays, createEnrollment, reschedule, weekDates } from '../../src/domain/calendar'
 import { availableWeights, nextLoad, periodSets } from '../../src/domain/progression'
 import { advanceTimer, assessExercise, completeSet, createSession, currentResult, elapsedSeconds, finishSession, remainingSeconds, sessionStats, startRest, togglePause } from '../../src/domain/session'
-import { clone, emptyState, exportState, LocalRepository, parseImport } from '../../src/storage/repository'
+import { clone, emptyState, exportState, LocalRepository, parseImport, validateSettings } from '../../src/storage/repository'
 import type { ExerciseResult, Settings } from '../../src/domain/types'
 import { estimateWorkoutDuration, workoutTiming } from '../../src/domain/duration'
 import { equipmentPreset } from '../../src/data/equipment'
@@ -275,5 +275,26 @@ describe('Набор WB 26703378',()=>{
     const result=nextLoad(exerciseById['floor-press']!,programs[0]!.workoutTemplates[0]!.exercises[1]!,p,settings)
     expect(result.workingWeight).toBe(6.5)
     expect(result.recommendation).toContain('больше чем на 10%')
+  })
+})
+
+
+describe('Язык в резервных копиях',()=>{
+  it('сохраняет английский язык и незавершённую тренировку без изменений',()=>{
+    const {state,session}=fixture()
+    state.settings.language='en'
+    session.draftReps=7
+    togglePause(session,1_800_000_001_000)
+    expect(parseImport(exportState(state))).toEqual(state)
+  })
+  it('принимает старую копию без языка, сохраняя все результаты',()=>{
+    const {state}=fixture()
+    delete state.settings.language
+    const restored=parseImport(exportState(state))
+    expect(restored.settings.language??'ru').toBe('ru')
+    expect(restored).toEqual(state)
+  })
+  it('отклоняет неподдерживаемый язык в настройках',()=>{
+    expect(()=>validateSettings({...emptyState().settings,language:'fr'})).toThrow()
   })
 })

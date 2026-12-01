@@ -6,6 +6,7 @@ import { createEnrollment, dateKey, reschedule, uid } from '../domain/calendar'
 import { programById } from '../data/programs'
 import { assessExercise, advanceTimer, completeSet, createSession, currentResult, finishSession, togglePause } from '../domain/session'
 import { migrateEquipment, withEquipmentPreset } from '../domain/equipment'
+import { setLocale, type Language } from '../i18n'
 
 const repository = new LocalRepository()
 export const useAppStore = defineStore('app',()=>{
@@ -18,9 +19,9 @@ export const useAppStore = defineStore('app',()=>{
     const loaded=await repository.load()
     const migrated=migrateEquipment(loaded.settings,loaded.sessions.some(s=>s.status==='active'))
     if(migrated){const revision=loaded.revision;loaded.settings=migrated;loaded.revision++;validateState(loaded);await repository.save(loaded,revision)}
-    state.value=loaded;applyTheme();ready.value=true
+    state.value=loaded;applyPreferences();ready.value=true
   }catch(e){fatal.value=true;error.value=`Не удалось открыть хранилище. Данные не перезаписаны. ${e instanceof Error?e.message:''}`}}
-  function applyTheme(){document.documentElement.dataset.theme=state.value.settings.theme}
+  function applyPreferences(){document.documentElement.dataset.theme=state.value.settings.theme;setLocale(state.value.settings.language??'ru')}
   async function change(fn:(draft:AppState)=>void, message='') {
     if(busy.value||!ready.value)return false
     busy.value=true;error.value=''
@@ -28,12 +29,13 @@ export const useAppStore = defineStore('app',()=>{
       const draft=clone(state.value),revision=state.value.revision
       fn(draft);draft.revision=revision+1;validateState(draft)
       await repository.save(draft,revision)
-      state.value=draft;applyTheme();if(message)notice.value=message
+      state.value=draft;applyPreferences();if(message)notice.value=message
       return true
     }catch(e){error.value=e instanceof Error?e.message:'Не удалось сохранить данные. Проверьте доступ к хранилищу браузера.';return false}
     finally{busy.value=false}
   }
   async function configure(settings:Settings){validateSettings(settings);return change(s=>{s.settings=clone(settings)},'Настройки сохранены')}
+  const setLanguage=(language:Language)=>change(s=>{s.settings.language=language})
   const restoreEquipmentPreset=()=>change(s=>{
     if(s.sessions.some(session=>session.status==='active'))throw new Error('Сначала завершите текущую тренировку.')
     s.settings=withEquipmentPreset(s.settings)
@@ -88,5 +90,5 @@ export const useAppStore = defineStore('app',()=>{
     if(existing)existing.weight=weight;else s.measurements.push({id:uid(),date,weight})
     s.measurements.sort((a,b)=>a.date.localeCompare(b.date))
   },'Замер сохранён')
-  return {state,ready,busy,error,notice,fatal,enrollment,program,active,next,init,change,configure,restoreEquipmentPreset,enroll,start,sessionAction,complete,assess,pause,tick,finish,move,importData,reset,addMeasurement,exportData:()=>exportState(state.value),currentResult}
+  return {state,ready,busy,error,notice,fatal,enrollment,program,active,next,init,change,configure,setLanguage,restoreEquipmentPreset,enroll,start,sessionAction,complete,assess,pause,tick,finish,move,importData,reset,addMeasurement,exportData:()=>exportState(state.value),currentResult}
 })

@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { BookOpen, Play, ExternalLink } from '@lucide/vue'
 import type { Exercise } from '../domain/types'
 import { exerciseVideoById } from '../data/exerciseVideos'
+import { locale } from '../i18n'
 
 const props = defineProps<{ exercise: Exercise }>()
 const iframe = ref<HTMLIFrameElement>()
@@ -13,7 +14,7 @@ const embedUrl = computed(() => {
   if (!video.value) return ''
   const params = new URLSearchParams({
     autoplay: '1', mute: '1', loop: '1', playlist: video.value.youtubeId,
-    rel: '0', playsinline: '1', hl: 'ru', enablejsapi: '1', origin: window.location.origin
+    rel: '0', playsinline: '1', hl: locale.value, enablejsapi: '1', origin: window.location.origin
   })
   return `https://www.youtube-nocookie.com/embed/${video.value.youtubeId}?${params}`
 })
@@ -46,28 +47,27 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <figure v-if="video" class="exercise-demonstration" :aria-label="`Видеодемонстрация: ${exercise.name}`">
+  <figure v-if="video" class="exercise-demonstration" :aria-label="$t(`Видеодемонстрация: ${exercise.name}`)">
     <div class="demonstration-stage">
       <iframe v-if="started && online && !failed" :key="exercise.id" ref="iframe" :src="embedUrl"
-        :title="`Демонстрация: ${exercise.name}`" allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+        :title="$t(`Демонстрация: ${exercise.name}`)" allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
         referrerpolicy="strict-origin-when-cross-origin" allowfullscreen @error="failed = true"/>
       <button v-else type="button" class="demonstration-preview" :disabled="!online"
-        :aria-label="`Воспроизвести демонстрацию: ${exercise.name}`" @click="play">
+        :aria-label="$t(`Воспроизвести демонстрацию: ${exercise.name}`)" @click="play">
         <img v-if="!posterFailed" :src="video.posterUrl" alt="" width="480" height="360"
           referrerpolicy="strict-origin-when-cross-origin" @error="posterFailed = true"/>
         <span class="demonstration-play"><Play :size="28"/></span>
-        <span class="demonstration-action">{{online ? 'Смотреть демонстрацию' : 'Для видео нужен интернет'}}</span>
+        <span class="demonstration-action">{{$t(online ? 'Смотреть демонстрацию' : 'Для видео нужен интернет')}}</span>
       </button>
     </div>
     <figcaption class="demonstration-caption">
-      <span>Видео: {{video.author}}</span>
-      <a :href="video.sourceUrl" target="_blank" rel="noopener noreferrer" class="subtle-link">
-        Открыть на YouTube <ExternalLink :size="13"/>
+      <span>{{ $t("Видео:") }} {{$t(video.author)}}</span>
+      <a :href="video.sourceUrl" target="_blank" rel="noopener noreferrer" class="subtle-link"> {{ $t("Открыть на YouTube") }} <ExternalLink :size="13"/>
       </a>
-      <span v-if="failed" class="demonstration-error" role="status">Плеер недоступен. Откройте видео на YouTube.</span>
+      <span v-if="failed" class="demonstration-error" role="status">{{ $t("Плеер недоступен. Откройте видео на YouTube.") }}</span>
     </figcaption>
   </figure>
-  <div v-else class="media-unavailable"><BookOpen :size="26"/><span>Демонстрация отсутствует. Используйте текстовую инструкцию ниже.</span></div>
+  <div v-else class="media-unavailable"><BookOpen :size="26"/><span>{{ $t("Демонстрация отсутствует. Используйте текстовую инструкцию ниже.") }}</span></div>
 </template>
 
 <style scoped>

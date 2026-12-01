@@ -53,6 +53,7 @@ export interface EquipmentSettings {
   availableDumbbellWeights: number[]; weightUnit: 'kg' | 'lb'
 }
 export interface Settings extends EquipmentSettings {
+  language?: 'ru' | 'en'
   configured: boolean; preferredDays: number[]; sound: boolean; voice: boolean
   theme: 'dark' | 'light'; initialWeights: Record<string, number>
   equipmentPresetId?: 'wb-26703378' | 'custom'

@@ -11,6 +11,7 @@ import StatsPage from './pages/StatsPage.vue'
 import ExercisesPage from './pages/ExercisesPage.vue'
 import SettingsPage from './pages/SettingsPage.vue'
 import './style.css'
+import { installI18n } from './i18n'
 // Keep existing bookmarks working while switching to clean paths.
 if (window.location.hash.startsWith('#/')) {
   const legacyUrl = new URL(window.location.hash.slice(1), window.location.origin)
@@ -25,4 +26,4 @@ const router=createRouter({history:createWebHistory(import.meta.env.BASE_URL),ro
   {path:'/exercises',component:ExercisesPage},{path:'/settings',component:SettingsPage},
   {path:'/:pathMatch(.*)*',redirect:'/'}
 ],scrollBehavior:()=>({top:0})})
-createApp(App).use(createPinia()).use(router).mount('#app')
+createApp(App).use(createPinia()).use(router).use(installI18n).mount('#app')
