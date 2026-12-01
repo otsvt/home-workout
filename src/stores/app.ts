@@ -1,0 +1,76 @@
+import { computed, ref } from 'vue'
+import { defineStore } from 'pinia'
+import type { AppState, Effort, Settings } from '../domain/types'
+import { LocalRepository, clone, emptyState, exportState, parseImport, validateSettings, validateState } from '../storage/repository'
+import { createEnrollment, dateKey, reschedule, uid } from '../domain/calendar'
+import { programById } from '../data/programs'
+import { assessExercise, advanceTimer, completeSet, createSession, currentResult, finishSession, togglePause } from '../domain/session'
+
+const repository = new LocalRepository()
+export const useAppStore = defineStore('app',()=>{
+  const state=ref<AppState>(emptyState()),ready=ref(false),busy=ref(false),error=ref(''),notice=ref(''),fatal=ref(false)
+  const enrollment=computed(()=>state.value.enrollments.find(e=>e.status==='active')??[...state.value.enrollments].reverse().find(e=>e.status==='completed'))
+  const program=computed(()=>enrollment.value?programById[enrollment.value.programId]:undefined)
+  const active=computed(()=>state.value.sessions.find(s=>s.status==='active'))
+  const next=computed(()=>enrollment.value?.scheduledWorkouts.find(s=>s.status==='upcoming'))
+  async function init(){try{state.value=await repository.load(); applyTheme();ready.value=true}catch(e){fatal.value=true;error.value=`Не удалось открыть хранилище. Данные не перезаписаны. ${e instanceof Error?e.message:''}`}}
+  function applyTheme(){document.documentElement.dataset.theme=state.value.settings.theme}
+  async function change(fn:(draft:AppState)=>void, message='') {
+    if(busy.value||!ready.value)return false
+    busy.value=true;error.value=''
+    try{
+      const draft=clone(state.value),revision=state.value.revision
+      fn(draft);draft.revision=revision+1;validateState(draft)
+      await repository.save(draft,revision)
+      state.value=draft;applyTheme();if(message)notice.value=message
+      return true
+    }catch(e){error.value=e instanceof Error?e.message:'Не удалось сохранить данные. Проверьте доступ к хранилищу браузера.';return false}
+    finally{busy.value=false}
+  }
+  async function configure(settings:Settings){validateSettings(settings);return change(s=>{s.settings=clone(settings)},'Настройки сохранены')}
+  async function enroll(programId:string,days:number[],start=dateKey()) {
+    return change(s=>{
+      if(s.sessions.some(x=>x.status==='active'))throw new Error('Сначала завершите текущую тренировку.')
+      s.enrollments.filter(e=>e.status==='active').forEach(e=>e.status='archived')
+      s.settings.preferredDays=[...days]
+      s.enrollments.push(createEnrollment(programById[programId]!,start,days))
+    },'Программа начата. Календарь готов.')
+  }
+  async function start(){return change(s=>{
+    if(s.sessions.some(x=>x.status==='active'))return
+    if(!s.settings.configured)throw new Error('Сначала укажите доступный инвентарь в настройках.')
+    const en=s.enrollments.find(e=>e.status==='active'),scheduled=en?.scheduledWorkouts.find(w=>w.status==='upcoming')
+    if(!en||!scheduled)throw new Error('Сначала выберите программу.')
+    if(scheduled.date!==dateKey()) reschedule(en,scheduled.id,dateKey(),s.settings.preferredDays.length?s.settings.preferredDays:programById[en.programId]!.schedule)
+    const session=createSession(s,en,scheduled);scheduled.sessionId=session.id;s.sessions.push(session)
+  })}
+  async function sessionAction(fn:(session:NonNullable<typeof active.value>,state:AppState)=>void) {return change(s=>{const session=s.sessions.find(x=>x.status==='active');if(session)fn(session,s)})}
+  const complete=(skipped=false)=>sessionAction((session,s)=>completeSet(session,s,skipped))
+  const assess=(effort:Effort)=>sessionAction((session,s)=>assessExercise(session,s,effort))
+  const pause=()=>sessionAction(s=>togglePause(s))
+  const tick=async()=>{
+    const session=active.value
+    if(!session||session.paused||busy.value)return false
+    const now=Date.now()
+    if((session.setEndsAt!==null&&now>=session.setEndsAt)||(session.activePhase==='rest'&&session.restRemaining===null&&session.restEndsAt!==null&&now>=session.restEndsAt)||(session.activePhase==='warmup'&&session.phaseEndsAt!==null&&now>=session.phaseEndsAt))return sessionAction(s=>{advanceTimer(s,now)})
+    return false
+  }
+  const finish=()=>sessionAction((session,s)=>{finishSession(session,s.enrollments.find(e=>e.id===session.enrollmentId)!)})
+  const move=(scheduledId:string,date:string)=>change(s=>{
+    const en=s.enrollments.find(e=>e.status==='active')
+    if(!en)throw new Error('Нет активной программы.')
+    reschedule(en,scheduledId,date,s.settings.preferredDays.length?s.settings.preferredDays:programById[en.programId]!.schedule)
+  },'Календарь перенесён с сохранением порядка занятий')
+  async function importData(text:string) {
+    const imported=parseImport(text)
+    return change(s=>{const revision=s.revision;Object.assign(s,imported);s.revision=revision},'Резервная копия восстановлена')
+  }
+  const reset=()=>change(s=>{const settings=s.settings,revision=s.revision;Object.assign(s,emptyState(),{settings,revision})},'Прогресс удалён. Инвентарь и настройки сохранены.')
+  const addMeasurement=(weight:number,date:string)=>change(s=>{
+    if(!Number.isFinite(weight)||weight<=0||weight>500)throw new Error('Масса тела должна быть от 0 до 500 кг.')
+    const existing=s.measurements.find(m=>m.date===date)
+    if(existing)existing.weight=weight;else s.measurements.push({id:uid(),date,weight})
+    s.measurements.sort((a,b)=>a.date.localeCompare(b.date))
+  },'Замер сохранён')
+  return {state,ready,busy,error,notice,fatal,enrollment,program,active,next,init,change,configure,enroll,start,sessionAction,complete,assess,pause,tick,finish,move,importData,reset,addMeasurement,exportData:()=>exportState(state.value),currentResult}
+})

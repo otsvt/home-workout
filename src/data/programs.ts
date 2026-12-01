@@ -1,0 +1,39 @@
+import type { Program, WorkoutExercise, WorkoutTemplate } from '../domain/types'
+import { exerciseById } from './exercises'
+const work = (exerciseId: string, sets: number, minReps: number, maxReps = minReps): WorkoutExercise => {
+  const e = exerciseById[exerciseId]!
+  const restSeconds = ['deadlift', 'rdl'].includes(exerciseId) ? 180 : ['crunch', 'reverse-crunch', 'plank', 'glute-bridge'].includes(exerciseId) ? 60 : ['curl', 'raise', 'fly'].some(s => exerciseId.includes(s)) ? 90 : 120
+  return { exerciseId, sets, minReps, maxReps, restSeconds, progressionType: e.measurementType === 'seconds' ? 'time' : e.equipment === 'bodyweight' ? 'reps' : 'double', order: 0, ...(e.measurementType === 'seconds' ? { durationSeconds: minReps } : {}) }
+}
+const template = (id: string, name: string, description: string, muscleGroups: string[], estimatedDuration: number, items: WorkoutExercise[]): WorkoutTemplate => ({ id, name, description, muscleGroups, estimatedDuration, exercises: items.map((e, order) => ({ ...e, order })) })
+export const programs: Program[] = [
+  {
+    id: 'full-body', name: 'Full Body — набор массы', description: 'Три разных занятия на всё тело. Восемь недель последовательной работы со штангой, гантелями и собственным весом.', difficulty: 'Начальный', durationWeeks: 8, workoutsPerWeek: 3,
+    equipment: ['barbell', 'dumbbell', 'bodyweight'], schedule: [1, 3, 5], progressionRules: 'Двойная прогрессия. Адаптация на 1-й неделе, восстановление на 5-й.',
+    workoutTemplates: [
+      template('fb-a', 'День A · ноги, грудь, спина', 'Базовые движения и работа на всё тело.', ['Ноги', 'Грудь', 'Спина', 'Бицепс', 'Пресс'], 50, [work('goblet-squat',3,10,15), work('floor-press',3,8,12), work('barbell-row',3,8,12), work('dumbbell-curl',2,10,15), work('pushup',2,8,15), work('crunch',2,15,20)]),
+      template('fb-b', 'День B · ноги, плечи, спина', 'Задняя поверхность бедра, устойчивость и плечевой пояс.', ['Ноги', 'Ягодицы', 'Плечи', 'Спина', 'Пресс'], 55, [work('rdl',3,8,12),work('reverse-lunge',3,8,12),work('overhead-press',3,8,12),work('dumbbell-row',3,10,12),work('lateral-raise',2,12,15),work('plank',2,30,45)]),
+      template('fb-c', 'День C · комплексная тренировка', 'Тяга с пола, приседания и работа верхней части тела.', ['Ноги', 'Спина', 'Грудь', 'Руки', 'Пресс'], 60, [work('deadlift',2,6,8),work('dumbbell-squat',3,10,15),work('floor-press',3,8,12),work('single-row',3,10,12),work('close-pushup',2,8,15),work('hammer-curl',2,10,15),work('reverse-crunch',2,12,15)])
+    ]
+  },
+  {
+    id: 'upper-lower', name: 'Upper / Lower — набор массы', description: 'Четыре занятия в неделю с чередованием верха и низа тела. Для тех, кто уже освоил базовые движения.', difficulty: 'Средний', durationWeeks: 8, workoutsPerWeek: 4,
+    equipment: ['barbell', 'dumbbell', 'bodyweight'], schedule: [1,2,4,5], progressionRules: 'Двойная прогрессия. Адаптация на 1-й неделе, восстановление на 5-й.',
+    workoutTemplates: [
+      template('ul-upper-a','Верх тела A','Жимы, тяга и руки.', ['Грудь','Спина','Плечи','Руки'],55,[work('floor-press',3,8,12),work('barbell-row',3,8,12),work('overhead-press',3,8,12),work('pushup',2,8,15),work('barbell-curl',2,10,12),work('lateral-raise',2,12,15)]),
+      template('ul-lower-a','Низ тела A','Приседания, наклоны и выпады.', ['Ноги','Ягодицы','Икры','Пресс'],50,[work('goblet-squat',3,10,15),work('rdl',3,8,12),work('reverse-lunge',3,10),work('calf-raise',3,15,20),work('crunch',3,15,20)]),
+      template('ul-upper-b','Верх тела B','Другие углы жима и работа плечевого пояса.', ['Грудь','Спина','Плечи','Руки'],50,[work('neutral-press',3,8,12),work('dumbbell-row',3,10,12),work('rear-fly',2,12,15),work('close-pushup',3,8,15),work('hammer-curl',3,10,12),work('lateral-raise',2,12,15)]),
+      template('ul-lower-b','Низ тела B','Тяга с пола, односторонняя работа и ягодицы.', ['Ноги','Ягодицы','Икры','Пресс'],55,[work('deadlift',2,6,8),work('dumbbell-squat',3,10,15),work('split-squat',3,10),work('glute-bridge',3,12,15),work('calf-raise',3,15,20),work('reverse-crunch',3,12,15)])
+    ]
+  }
+]
+export const programById = Object.fromEntries(programs.map(p => [p.id,p])) as Record<string,Program>
+export const templateById = Object.fromEntries(programs.flatMap(p => p.workoutTemplates).map(t=>[t.id,t])) as Record<string,WorkoutTemplate>
+export const warmup = [
+  {name:'Шаги на месте', instruction:'Спокойно шагайте, постепенно подключая движения руками.'},
+  {name:'Круговые движения плечами', instruction:'Медленно вращайте плечами вперёд и назад, без боли.'},
+  {name:'Наклоны через таз', instruction:'Слегка согните колени, отводите таз назад с прямой спиной.'},
+  {name:'Приседания без веса', instruction:'Плавно приседайте в комфортной амплитуде.'},
+  {name:'Повороты грудного отдела', instruction:'Мягко поворачивайте корпус, не делайте резких движений.'},
+  {name:'Репетиция движений', instruction:'Повторите первое движение занятия без отягощения.'}
+]
