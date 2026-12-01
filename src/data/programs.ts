@@ -3,7 +3,7 @@ import { exerciseById } from './exercises'
 import { estimateWorkoutDuration } from '../domain/duration'
 const work = (exerciseId: string, sets: number, minReps: number, maxReps = minReps): WorkoutExercise => {
   const e = exerciseById[exerciseId]!
-  const restSeconds = ['deadlift', 'rdl'].includes(exerciseId) ? 180 : ['crunch', 'reverse-crunch', 'plank', 'glute-bridge'].includes(exerciseId) ? 60 : ['curl', 'raise', 'fly'].some(s => exerciseId.includes(s)) ? 90 : 120
+  const restSeconds = ['deadlift', 'rdl', 'dumbbell-rdl'].includes(exerciseId) ? 180 : ['crunch', 'reverse-crunch', 'plank', 'glute-bridge'].includes(exerciseId) ? 60 : ['curl', 'raise', 'fly'].some(s => exerciseId.includes(s)) ? 90 : 120
   return { exerciseId, sets, minReps, maxReps, restSeconds, progressionType: e.measurementType === 'seconds' ? 'time' : e.equipment === 'bodyweight' ? 'reps' : 'double', order: 0, ...(e.measurementType === 'seconds' ? { durationSeconds: minReps } : {}) }
 }
 const template = (id: string, name: string, description: string, muscleGroups: string[], estimatedDuration: number, items: WorkoutExercise[]): WorkoutTemplate => ({ id, name, description, muscleGroups, estimatedDuration, exercises: items.map((e, order) => ({ ...e, order })) })
@@ -12,6 +12,18 @@ const hourTemplate = (id: string, name: string, muscleGroups: string[], items: W
   workout.estimatedDuration = estimateWorkoutDuration(workout)
   return workout
 }
+// Retain immutable recipes for saved sessions and old version-1 backups.
+const previousTemplates = [
+  hourTemplate('five-push', 'Жим · грудь, плечи, трицепс', ['Грудь','Плечи','Трицепс','Пресс'], [
+    work('floor-press',4,8,12),work('overhead-press',3,8,12),work('neutral-press',2,10,12),
+    work('lateral-raise',3,12,15),work('close-pushup',3,8,15),work('crunch',3,15,20)
+  ]),
+  hourTemplate('five-lower-b', 'Ноги B', ['Ноги','Ягодицы','Икры','Пресс'], [
+    work('deadlift',2,6,8),work('dumbbell-squat',3,10,15),work('split-squat',3,10),
+    work('glute-bridge',3,12,15),work('calf-raise',3,15,20),work('reverse-crunch',3,12,15)
+  ])
+]
+export const previousTemplateIds:Record<string,string>={'five-push-v2':'five-push','five-lower-b-v2':'five-lower-b'}
 export const programs: Program[] = [
   {
     id: 'full-body', name: 'Full Body — набор массы', description: 'Три тренировки на всё тело: понедельник, среда, пятница.', difficulty: 'Начальный', durationWeeks: 8, workoutsPerWeek: 3,
@@ -34,14 +46,14 @@ export const programs: Program[] = [
   },
   {
     id: 'five-day', name: '5 дней в неделю',
-    description: 'Понедельник–пятница, около 60 минут с разминкой и отдыхом. Суббота и воскресенье — выходные.',
+    description: 'Понедельник–пятница, около часа. Три занятия с нагрузкой на ноги; выходные — отдых.',
     difficulty: 'Средний', durationWeeks: 8, workoutsPerWeek: 5,
     equipment: ['barbell', 'dumbbell', 'bodyweight'], schedule: [1,2,3,4,5], fixedSchedule: true,
     progressionRules: 'Двойная прогрессия. Недели 1 и 5 — сокращённый объём; занятия короче часа.',
     workoutTemplates: [
-      hourTemplate('five-push', 'Жим · грудь, плечи, трицепс', ['Грудь','Плечи','Трицепс','Пресс'], [
-        work('floor-press',4,8,12), work('overhead-press',3,8,12), work('neutral-press',2,10,12),
-        work('lateral-raise',3,12,15), work('close-pushup',3,8,15), work('crunch',3,15,20)
+      hourTemplate('five-push-v2', 'Приседания и жим · ноги, грудь, плечи', ['Ноги','Ягодицы','Грудь','Плечи','Трицепс','Пресс'], [
+        work('sumo-squat',3,10,15),work('floor-press',4,8,12),work('overhead-press',3,8,12),
+        work('lateral-raise',2,12,15),work('close-pushup',2,8,15),work('crunch',2,15,20)
       ]),
       hourTemplate('five-pull', 'Тяга · спина, бицепс', ['Спина','Бицепс','Задняя дельта','Пресс'], [
         work('barbell-row',3,8,12), work('single-row',3,10,12), work('rear-fly',3,12,15),
@@ -55,15 +67,15 @@ export const programs: Program[] = [
         work('neutral-press',3,8,12), work('single-row',3,10,12), work('overhead-press',2,8,12),
         work('rear-fly',2,12,15), work('dumbbell-curl',2,10,15), work('pushup',2,8,15), work('lateral-raise',2,12,15)
       ]),
-      hourTemplate('five-lower-b', 'Ноги B', ['Ноги','Ягодицы','Икры','Пресс'], [
-        work('deadlift',2,6,8), work('dumbbell-squat',3,10,15), work('split-squat',3,10),
+      hourTemplate('five-lower-b-v2', 'Ноги B · приседания и задняя поверхность бедра', ['Ноги','Ягодицы','Икры','Пресс'], [
+        work('dumbbell-squat',3,10,15),work('dumbbell-rdl',3,8,12),work('split-squat',2,10),
         work('glute-bridge',3,12,15), work('calf-raise',3,15,20), work('reverse-crunch',3,12,15)
       ])
     ]
   }
 ]
 export const programById = Object.fromEntries(programs.map(p => [p.id,p])) as Record<string,Program>
-export const templateById = Object.fromEntries(programs.flatMap(p => p.workoutTemplates).map(t=>[t.id,t])) as Record<string,WorkoutTemplate>
+export const templateById = Object.fromEntries([...previousTemplates,...programs.flatMap(p => p.workoutTemplates)].map(t=>[t.id,t])) as Record<string,WorkoutTemplate>
 export const warmup = [
   {name:'Шаги на месте', instruction:'Спокойно шагайте, постепенно подключая движения руками.'},
   {name:'Круговые движения плечами', instruction:'Медленно вращайте плечами вперёд и назад, без боли.'},

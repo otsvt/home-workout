@@ -9,6 +9,8 @@ import { dateKey } from '../domain/calendar'
 import { estimateWorkoutDuration } from '../domain/duration'
 import { fromKg, toKg } from '../shared/format'
 import { useToday } from '../shared/useToday'
+import ProgramWeekOverview from '../components/ProgramWeekOverview.vue'
+import { trainingReferences } from '../data/trainingReferences'
 const store=useAppStore(),router=useRouter(),selected=ref(''),days=ref<number[]>([]),start=ref(dateKey()),confirmReplace=ref(false)
 const program=computed(()=>programs.find(p=>p.id===selected.value))
 const dayLabels=['Вс','Пн','Вт','Ср','Чт','Пт','Сб']
@@ -38,10 +40,12 @@ function durationLabel(id:string){const p=programs.find(p=>p.id===id)!,values=p.
       <p class="program-frequency">{{$t(p.workoutsPerWeek)}}<span>{{$t(p.workoutsPerWeek===5?'занятий':'занятия')}} {{ $t("в неделю") }}</span></p><h2>{{$t(p.name)}}</h2><p>{{$t(p.description)}}</p>
       <div class="program-facts"><span><CalendarDays :size="17"/>{{$t(p.durationWeeks)}} {{ $t("недель ·") }} {{$t(p.durationWeeks*p.workoutsPerWeek)}} {{$t(p.workoutsPerWeek===4?'занятия':'занятий')}}</span><span><Clock3 :size="17"/>{{$t(durationLabel(p.id))}}</span></div>
       <div class="tag-row"><span class="small-tag">{{ $t("Всё тело") }}</span><span class="small-tag">{{ $t("Штанга") }}</span><span class="small-tag">{{ $t("Гантели") }}</span><span class="small-tag">{{ $t("Собственный вес") }}</span></div>
+      <ProgramWeekOverview :program="p"/>
       <button class="button primary full" :disabled="!!store.active" @click="select(p.id)">{{$t(store.enrollment?.programId===p.id?'Посмотреть программу':'Посмотреть и начать')}}</button>
       <details><summary>{{ $t("Расписание и упражнения") }}</summary><p class="help">{{$t(p.progressionRules)}}</p><div v-for="(t,index) in p.workoutTemplates" :key="t.id" class="preview-workout"><h3>{{$t(p.fixedSchedule?['День 1','День 2','День 3','День 4','День 5'][index]+' · ':'')}}{{$t(t.name)}}</h3><p class="meta">{{$t(t.muscleGroups.join(' · '))}} · ≈ {{$t(estimateWorkoutDuration(t))}} {{ $t("мин с отдыхом") }}</p><div v-for="e in t.exercises" :key="e.exerciseId" class="preview-exercise"><span>{{$t(exerciseById[e.exerciseId]!.name)}}</span><strong>{{$t(e.sets)}} × {{$t(e.minReps)}}{{$t(e.maxReps!==e.minReps?`–${e.maxReps}`:'')}}{{$t(e.durationSeconds?' сек.':'')}}{{$t(exerciseById[e.exerciseId]!.unilateral?' / сторона':'')}}</strong></div></div></details>
     </article>
   </div>
+  <section class="panel stack training-references"><h2>{{ $t('Материалы по технике и нагрузке') }}</h2><a v-for="source in trainingReferences" :key="source.url" :href="source.url" target="_blank" rel="noopener noreferrer" class="subtle-link">{{ $t(source.title) }}</a></section>
   <p v-if="store.active" class="help">{{ $t("Для смены программы сначала сохраните текущую тренировку.") }}</p>
   <div v-if="program" class="modal-backdrop" @click.self="selected='' "><section class="modal panel" role="dialog" aria-modal="true" aria-labelledby="program-dialog-title"><div class="section-heading"><h2 id="program-dialog-title">{{$t(program.name)}}</h2><button class="icon-button" :aria-label="$t(&quot;Закрыть&quot;)" @click="selected='' "><X :size="22"/></button></div>
     <form class="stack" @submit.prevent="enroll">
@@ -60,3 +64,6 @@ function durationLabel(id:string){const p=programs.find(p=>p.id===id)!,values=p.
     </form>
   </section></div>
 </template>
+<style scoped>
+.training-references{margin-top:24px}.program-card :deep(.program-week-overview){margin-bottom:24px}.program-card :deep(.program-week-list>li){grid-template-columns:34px minmax(0,1fr)}
+</style>

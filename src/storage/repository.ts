@@ -1,6 +1,6 @@
 import Dexie, { type Table } from 'dexie'
 import type { AppState, Settings } from '../domain/types'
-import { programById, templateById } from '../data/programs'
+import { programById, previousTemplateIds, templateById } from '../data/programs'
 import { exerciseById } from '../data/exercises'
 import { equipmentPreset, presetEquipment } from '../data/equipment'
 import { isBodyDate, validateBodyProfile, weightReminderOptions } from '../domain/bodyMetrics'
@@ -64,7 +64,8 @@ export function validateState(s:any):asserts s is AppState {
     assert(integer(en.currentWorkout,p.durationWeeks*p.workoutsPerWeek)&&en.currentWorkout>=1)
     assert(Array.isArray(en.scheduledWorkouts)&&en.scheduledWorkouts.length===p.durationWeeks*p.workoutsPerWeek&&unique(en.scheduledWorkouts.map((w:any)=>w.id)))
     en.scheduledWorkouts.forEach((w:any,i:number)=>{
-      assert(object(w)&&string(w.id)&&date(w.date)&&w.sequence===i+1&&w.week===Math.floor(i/p.workoutsPerWeek)+1&&w.workoutTemplateId===p.workoutTemplates[i%p.workoutsPerWeek]!.id&&['upcoming','completed','partial'].includes(w.status))
+      const recipe=p.workoutTemplates[i%p.workoutsPerWeek]!
+      assert(object(w)&&string(w.id)&&date(w.date)&&string(w.workoutTemplateId)&&templateById[w.workoutTemplateId]&&w.sequence===i+1&&w.week===Math.floor(i/p.workoutsPerWeek)+1&&(w.workoutTemplateId===recipe.id||w.workoutTemplateId===previousTemplateIds[recipe.id])&&['upcoming','completed','partial'].includes(w.status))
       if(i>0)assert(w.date>en.scheduledWorkouts[i-1].date,'В календаре нарушена последовательность занятий.')
       if(p.fixedSchedule)assert(p.schedule.includes(new Date(`${w.date}T12:00:00Z`).getUTCDay()),'Занятия этой программы должны приходиться на будние дни.')
       if(w.sessionId)assert(s.sessions.some((x:any)=>x.id===w.sessionId&&x.enrollmentId===en.id&&x.scheduledId===w.id))

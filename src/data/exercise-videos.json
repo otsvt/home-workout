@@ -238,5 +238,25 @@
     "posterUrl": "https://i.ytimg.com/vi/tVJC_JwBJik/hqdefault.jpg",
     "usage": "YouTube official embedded player only; no download or redistribution license",
     "retrievedAt": "2026-12-01"
+  },
+  "sumo-squat": {
+    "youtubeId": "vBA3vyOxJv0",
+    "title": "Dumbbell Sumo Squat",
+    "author": "OPEX Fitness",
+    "authorUrl": "https://www.youtube.com/@OPEXFitness",
+    "sourceUrl": "https://www.youtube.com/watch?v=vBA3vyOxJv0",
+    "posterUrl": "https://i.ytimg.com/vi/vBA3vyOxJv0/hqdefault.jpg",
+    "usage": "YouTube official embedded player only; no download or redistribution license",
+    "retrievedAt": "2026-12-01"
+  },
+  "dumbbell-rdl": {
+    "youtubeId": "6USOovx8pYI",
+    "title": "Dumbbell Romanian Deadlift  - OPEX Exercise Library",
+    "author": "OPEX Fitness",
+    "authorUrl": "https://www.youtube.com/@OPEXFitness",
+    "sourceUrl": "https://www.youtube.com/watch?v=6USOovx8pYI",
+    "posterUrl": "https://i.ytimg.com/vi/6USOovx8pYI/hqdefault.jpg",
+    "usage": "YouTube official embedded player only; no download or redistribution license",
+    "retrievedAt": "2026-12-01"
   }
 }

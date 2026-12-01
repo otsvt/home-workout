@@ -8,6 +8,7 @@ import { programById } from '../data/programs'
 import { assessExercise, advanceTimer, completeSet, createSession, currentResult, finishSession, togglePause } from '../domain/session'
 import { migrateEquipment, withEquipmentPreset } from '../domain/equipment'
 import { setLocale, type Language } from '../i18n'
+import { updateUpcomingPrograms } from '../domain/programUpdates'
 
 const repository = new LocalRepository()
 export const useAppStore = defineStore('app',()=>{
@@ -19,7 +20,8 @@ export const useAppStore = defineStore('app',()=>{
   async function init(){try{
     const loaded=await repository.load()
     const migrated=migrateEquipment(loaded.settings,loaded.sessions.some(s=>s.status==='active'))
-    if(migrated){const revision=loaded.revision;loaded.settings=migrated;loaded.revision++;validateState(loaded);await repository.save(loaded,revision)}
+    const updated=updateUpcomingPrograms(loaded)
+    if(migrated||updated){const revision=loaded.revision;if(migrated)loaded.settings=migrated;loaded.revision++;validateState(loaded);await repository.save(loaded,revision)}
     state.value=loaded;applyPreferences();ready.value=true
   }catch(e){fatal.value=true;error.value=`Не удалось открыть хранилище. Данные не перезаписаны. ${e instanceof Error?e.message:''}`}}
   function applyPreferences(){document.documentElement.dataset.theme=state.value.settings.theme;setLocale(state.value.settings.language??'ru')}
@@ -87,7 +89,7 @@ export const useAppStore = defineStore('app',()=>{
   },'Календарь перенесён с сохранением порядка занятий')
   async function importData(text:string) {
     const imported=parseImport(text)
-    return change(s=>{const revision=s.revision;Object.assign(s,imported);s.revision=revision},'Резервная копия восстановлена')
+    return change(s=>{const revision=s.revision;Object.assign(s,imported);s.revision=revision;updateUpcomingPrograms(s)},'Резервная копия восстановлена')
   }
   const reset=()=>change(s=>{const settings=s.settings,revision=s.revision;Object.assign(s,emptyState(),{settings,revision})},'Прогресс удалён. Инвентарь и настройки сохранены.')
   const addMeasurement=(weight:number,date:string)=>change(s=>{
