@@ -12,3 +12,4 @@
 
 /* Compact layout without branding and promotional blocks. */
 main{min-height:100dvh}.day-choice.selected:disabled{opacity:1}@media(max-width:760px){.sidebar nav{margin-top:0}main{min-height:calc(100dvh - 70px)}}
+.modal.stack>*{flex-shrink:0}

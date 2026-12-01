@@ -19,8 +19,8 @@ watch(() => props.exerciseId, () => { failed.value = false })
 </template>
 
 <style scoped>
-.exercise-thumbnail{position:relative;display:grid;place-items:center;width:100%;aspect-ratio:16/9;margin:18px 0;overflow:hidden;border-radius:8px;background:#101415;color:#fff}
-.exercise-thumbnail img{display:block;width:100%;height:100%;object-fit:cover}
+.exercise-thumbnail{position:relative;flex:0 0 auto;display:grid;place-items:center;min-width:0;width:100%;aspect-ratio:16/9;margin:18px 0;overflow:hidden;border-radius:8px;background:#101415;color:#fff}
+.exercise-thumbnail img{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:contain}
 .thumbnail-fallback{color:var(--muted)}
 .thumbnail-play{position:absolute;display:grid;place-items:center;width:42px;height:42px;border-radius:50%;background:#111b;pointer-events:none}
 </style>
