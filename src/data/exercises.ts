@@ -1,4 +1,5 @@
 import type { Exercise, Equipment } from '../domain/types'
+import { exerciseVideoById } from './exerciseVideos'
 type Definition = [string, string, string, Equipment, Exercise['weightMode'], string[], string[], string[], string[], boolean?, boolean?]
 const definitions: Definition[] = [
   ['goblet-squat', 'Приседания с гантелью перед грудью', 'Goblet squat', 'dumbbell', 'one-dumbbell', ['Квадрицепсы', 'Ягодицы'], ['Пресс'], ['Держите одну гантель у груди, стопы устойчиво на полу.', 'Отведите таз назад и согните колени в направлении носков.', 'Опускайтесь до комфортной глубины, затем встаньте без рывка.'], ['Отрыв пяток', 'Сведение коленей внутрь', 'Округление спины']],
@@ -28,7 +29,7 @@ const definitions: Definition[] = [
 ]
 export const exercises: Exercise[] = definitions.map(([id, name, englishName, equipment, weightMode, primaryMuscles, secondaryMuscles, instructions, commonMistakes, unilateral = false, timed = false]) => ({
   id, name, englishName, description: instructions[0]!, instructions, commonMistakes, primaryMuscles, secondaryMuscles,
-  equipment, weightMode, unilateral, measurementType: timed ? 'seconds' : 'reps', media: null,
+  equipment, weightMode, unilateral, measurementType: timed ? 'seconds' : 'reps', media: exerciseVideoById[id] ? `https://www.youtube-nocookie.com/embed/${exerciseVideoById[id]!.youtubeId}` : null,
   difficulty: equipment === 'barbell' ? 'средний' : 'начальный'
 }))
 export const exerciseById = Object.fromEntries(exercises.map(e => [e.id, e])) as Record<string, Exercise>

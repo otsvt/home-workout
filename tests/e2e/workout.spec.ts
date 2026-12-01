@@ -87,7 +87,7 @@ test('вторая программа и навигация по всем раз
   await expect(page.locator('.library-card')).toHaveCount(1)
   await page.locator('.library-card').click()
   await expect(page.getByRole('dialog').getByRole('heading',{name:'Техника выполнения'})).toBeVisible()
-  await expect(page.getByRole('dialog').getByText(/Визуальная демонстрация пока отсутствует/)).toBeVisible()
+  await expect(page.getByRole('dialog').getByRole('button',{name:'Воспроизвести демонстрацию: Румынская тяга со штангой',exact:true})).toBeVisible()
 })
 test('пятидневная программа запускается и сохраняет выходные в расписании',async({page})=>{
   await page.clock.setFixedTime(new Date('2026-12-07T12:00:00'))
