@@ -30,7 +30,7 @@ test('полный цикл: программа, разминка, подход�
     else throw new Error(`Неожиданный этап: ${phase}`)
     await expect.poll(()=>page.locator('.workout-progress').getAttribute('data-step')).not.toBe(before)
   }
-  await expect(page.getByRole('heading',{name:'Хорошая работа. Сохраним результат.'})).toBeVisible()
+  await expect(page.getByRole('heading',{name:'Результаты тренировки'})).toBeVisible()
   await page.getByRole('button',{name:'Сохранить и завершить',exact:true}).click()
   await expect(page.getByRole('heading',{name:'Тренировка сохранена'})).toBeVisible()
   await expect(page.locator('.history-card')).toHaveCount(1)

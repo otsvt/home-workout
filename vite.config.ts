@@ -8,8 +8,8 @@ export default defineConfig({
     registerType: 'prompt',
     includeAssets: ['icon.svg', 'icon-192.png', 'icon-512.png'],
     manifest: {
-      name: 'Опора — силовые тренировки дома', short_name: 'Опора', lang: 'ru',
-      description: 'Готовые силовые программы и пошаговые тренировки без регистрации.',
+      name: 'Тренировки', short_name: 'Тренировки', lang: 'ru',
+      description: 'Программы тренировок, подходы, отдых и результаты.',
       theme_color: '#171a1c', background_color: '#171a1c', display: 'standalone',
       start_url: '/', scope: '/',
       icons: [

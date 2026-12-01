@@ -92,7 +92,7 @@ export function parseImport(text:string):AppState {
   assert(text.length<25_000_000,'Размер файла превышает 25 МБ.')
   let payload:any
   try{payload=JSON.parse(text)}catch{throw new Error('Не удалось прочитать JSON. Выберите резервную копию приложения.')}
-  assert(payload?.format==='opora-backup'&&payload?.version===1,'Это не резервная копия «Опоры».')
+  assert(payload?.format==='opora-backup'&&payload?.version===1,'Это не резервная копия приложения.')
   validateState(payload.data)
   return clone(payload.data)
 }
