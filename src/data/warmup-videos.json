@@ -1,0 +1,52 @@
+{
+  "warmup-march": {
+    "youtubeId": "QilgMPG7OaA",
+    "title": "March in Place - HASfit Low Impact Exercises - Low Impact Exercise",
+    "author": "HASfit",
+    "authorUrl": "https://www.youtube.com/@HASfit",
+    "sourceUrl": "https://www.youtube.com/watch?v=QilgMPG7OaA",
+    "posterUrl": "https://i.ytimg.com/vi/QilgMPG7OaA/hqdefault.jpg",
+    "usage": "YouTube official embedded player only; no download or redistribution license",
+    "retrievedAt": "2026-12-02"
+  },
+  "warmup-shoulders": {
+    "youtubeId": "w8yCm_sFUo4",
+    "title": "Shoulder Rolls",
+    "author": "UCLA Recreation",
+    "authorUrl": "https://www.youtube.com/@uclarecreation",
+    "sourceUrl": "https://www.youtube.com/watch?v=w8yCm_sFUo4",
+    "posterUrl": "https://i.ytimg.com/vi/w8yCm_sFUo4/hqdefault.jpg",
+    "usage": "YouTube official embedded player only; no download or redistribution license",
+    "retrievedAt": "2026-12-02"
+  },
+  "warmup-hinge": {
+    "youtubeId": "Kdeq15AvUVU",
+    "title": "Bodyweight Good Morning",
+    "author": "PLT4M",
+    "authorUrl": "https://www.youtube.com/@PLT4M",
+    "sourceUrl": "https://www.youtube.com/watch?v=Kdeq15AvUVU",
+    "posterUrl": "https://i.ytimg.com/vi/Kdeq15AvUVU/hqdefault.jpg",
+    "usage": "YouTube official embedded player only; no download or redistribution license",
+    "retrievedAt": "2026-12-02"
+  },
+  "warmup-squat": {
+    "youtubeId": "iiKn5FiVUjI",
+    "title": "Air Squat - OPEX Exercise Library",
+    "author": "OPEX Fitness",
+    "authorUrl": "https://www.youtube.com/@OPEXFitness",
+    "sourceUrl": "https://www.youtube.com/watch?v=iiKn5FiVUjI",
+    "posterUrl": "https://i.ytimg.com/vi/iiKn5FiVUjI/hqdefault.jpg",
+    "usage": "YouTube official embedded player only; no download or redistribution license",
+    "retrievedAt": "2026-12-02"
+  },
+  "warmup-rotation": {
+    "youtubeId": "2puvipE9c5k",
+    "title": "Standing Trunk Rotation - Physio Exercise",
+    "author": "Why Things Hurt",
+    "authorUrl": "https://www.youtube.com/@whythingshurt",
+    "sourceUrl": "https://www.youtube.com/watch?v=2puvipE9c5k",
+    "posterUrl": "https://i.ytimg.com/vi/2puvipE9c5k/hqdefault.jpg",
+    "usage": "YouTube official embedded player only; no download or redistribution license",
+    "retrievedAt": "2026-12-02"
+  }
+}

@@ -2,14 +2,14 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { BookOpen, Play, ExternalLink } from '@lucide/vue'
 import type { Exercise } from '../domain/types'
-import { exerciseVideoById } from '../data/exerciseVideos'
+import { exerciseVideoById, type ExerciseVideo } from '../data/exerciseVideos'
 import { locale } from '../i18n'
 
-const props = defineProps<{ exercise: Exercise }>()
+const props = withDefaults(defineProps<{ exercise: Pick<Exercise,'id'|'name'>; video?: ExerciseVideo; autoplay?: boolean }>(),{autoplay:false})
 const iframe = ref<HTMLIFrameElement>()
-const started = ref(false), failed = ref(false), posterFailed = ref(false)
+const started = ref(props.autoplay && !document.hidden), failed = ref(false), posterFailed = ref(false)
 const online = ref(navigator.onLine)
-const video = computed(() => exerciseVideoById[props.exercise.id])
+const video = computed(() => props.video ?? exerciseVideoById[props.exercise.id])
 const embedUrl = computed(() => {
   if (!video.value) return ''
   const params = new URLSearchParams({
@@ -21,28 +21,33 @@ const embedUrl = computed(() => {
 function networkChanged() {
   online.value = navigator.onLine
   if (!online.value) started.value = false
+  else if (props.autoplay && !document.hidden) play()
 }
-function pauseWhenHidden() {
-  if (document.hidden) iframe.value?.contentWindow?.postMessage(
-    JSON.stringify({ event: 'command', func: 'pauseVideo', args: [] }),
+function sendPlayerCommand(func:'pauseVideo'|'playVideo') {
+  iframe.value?.contentWindow?.postMessage(
+    JSON.stringify({ event: 'command', func, args: [] }),
     'https://www.youtube-nocookie.com'
   )
 }
+function visibilityChanged() {
+  if(document.hidden)sendPlayerCommand('pauseVideo')
+  else if(props.autoplay){if(started.value)sendPlayerCommand('playVideo');else play()}
+}
 function play() { if (online.value) { failed.value = false; started.value = true } }
 watch(() => props.exercise.id, () => {
-  started.value = false
+  started.value = props.autoplay && online.value && !document.hidden
   failed.value = false
   posterFailed.value = false
 })
 onMounted(() => {
   window.addEventListener('online', networkChanged)
   window.addEventListener('offline', networkChanged)
-  document.addEventListener('visibilitychange', pauseWhenHidden)
+  document.addEventListener('visibilitychange', visibilityChanged)
 })
 onBeforeUnmount(() => {
   window.removeEventListener('online', networkChanged)
   window.removeEventListener('offline', networkChanged)
-  document.removeEventListener('visibilitychange', pauseWhenHidden)
+  document.removeEventListener('visibilitychange', visibilityChanged)
 })
 </script>
 

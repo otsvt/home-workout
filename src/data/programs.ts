@@ -77,10 +77,10 @@ export const programs: Program[] = [
 export const programById = Object.fromEntries(programs.map(p => [p.id,p])) as Record<string,Program>
 export const templateById = Object.fromEntries([...previousTemplates,...programs.flatMap(p => p.workoutTemplates)].map(t=>[t.id,t])) as Record<string,WorkoutTemplate>
 export const warmup = [
-  {name:'Шаги на месте', instruction:'Спокойно шагайте, постепенно подключая движения руками.'},
-  {name:'Круговые движения плечами', instruction:'Медленно вращайте плечами вперёд и назад, без боли.'},
-  {name:'Наклоны через таз', instruction:'Слегка согните колени, отводите таз назад с прямой спиной.'},
-  {name:'Приседания без веса', instruction:'Плавно приседайте в комфортной амплитуде.'},
-  {name:'Повороты грудного отдела', instruction:'Мягко поворачивайте корпус, не делайте резких движений.'},
-  {name:'Репетиция движений', instruction:'Повторите первое движение занятия без отягощения.'}
+  {name:'Шаги на месте', instruction:'Спокойно шагайте, постепенно подключая движения руками.', videoId:'warmup-march'},
+  {name:'Круговые движения плечами', instruction:'Медленно вращайте плечами вперёд и назад, без боли.', videoId:'warmup-shoulders'},
+  {name:'Наклоны через таз', instruction:'Слегка согните колени, отводите таз назад с прямой спиной.', videoId:'warmup-hinge'},
+  {name:'Приседания без веса', instruction:'Плавно приседайте в комфортной амплитуде.', videoId:'warmup-squat'},
+  {name:'Повороты грудного отдела', instruction:'Мягко поворачивайте корпус, не делайте резких движений.', videoId:'warmup-rotation'},
+  {name:'Репетиция движений', instruction:'Повторите первое движение занятия без отягощения.', videoId:null}
 ]

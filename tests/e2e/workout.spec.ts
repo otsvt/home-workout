@@ -16,7 +16,7 @@ async function enroll(page:Page,programIndex=0){
 }
 async function skipWarmup(page:Page){
   for(let i=0;i<6;i++){
-    await expect(page.locator('.training-focus .tag')).toContainText(`${i+1} / 6`)
+    await expect(page.locator('.warmup-heading .tag')).toContainText(`${i+1} / 6`)
     await page.getByRole('button',{name:'Этап выполнен'}).click()
   }
   await expect(page.getByRole('button',{name:'Подход выполнен',exact:true})).toBeVisible()
