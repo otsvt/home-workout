@@ -79,8 +79,8 @@ onBeforeUnmount(() => {
 .demonstration-preview img{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:contain}
 .demonstration-play{z-index:1;display:grid;place-items:center;width:64px;height:64px;border-radius:50%;background:#111c;border:1px solid #fff5}
 .demonstration-preview:disabled .demonstration-play{display:none}
-.demonstration-action{position:absolute;bottom:12px;left:12px;right:12px;justify-self:center;padding:6px 10px;border-radius:6px;background:#111d;font-size:.8125rem;line-height:1.4}
-.demonstration-caption{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 12px;padding:12px;background:var(--input);color:var(--muted);font-size:.75rem;line-height:1.5}
+.demonstration-action{position:absolute;bottom:12px;left:12px;right:12px;justify-self:center;padding:6px 10px;border-radius:6px;background:#111d;font-size:1rem;line-height:1.4}
+.demonstration-caption{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 12px;padding:12px;background:var(--input);color:var(--muted);font-size:1rem;line-height:1.5}
 .demonstration-caption a{display:inline-flex;align-items:center;gap:5px}
 .demonstration-error{flex-basis:100%}
 </style>

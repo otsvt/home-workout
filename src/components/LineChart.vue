@@ -3,6 +3,7 @@ import { onBeforeUnmount, ref, watch, nextTick } from 'vue'
 import { Chart, LineController, LineElement, PointElement, LinearScale, CategoryScale, Tooltip, Filler } from 'chart.js'
 import { locale, localeCode, t } from '../i18n'
 Chart.register(LineController,LineElement,PointElement,LinearScale,CategoryScale,Tooltip,Filler)
+Chart.defaults.font.size=18
 const props=withDefaults(defineProps<{labels:string[];values:number[];label:string;beginAtZero?:boolean;height?:number}>(),{beginAtZero:true,height:270})
 const canvas=ref<HTMLCanvasElement>();let chart:Chart|undefined
 watch(()=>[props.labels,props.values,props.label,props.beginAtZero,locale.value],async()=>{
