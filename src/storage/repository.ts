@@ -83,6 +83,8 @@ export function validateState(s:any):asserts s is AppState {
     assert(boolean(session.paused)&&nullableNumber(session.pausedAt)&&nullableNumber(session.restEndsAt)&&nullableNumber(session.restRemaining)&&nullableNumber(session.phaseEndsAt)&&number(session.pausedMs,1e15)&&number(session.duration))
     assert(number(session.draftReps,1000)&&number(session.draftRight,1000)&&number(session.draftWeight,1000))
     assert(nullableNumber(session.setEndsAt)&&nullableNumber(session.setRemaining))
+    assert(session.summaryStartedAt===undefined||(number(session.summaryStartedAt,1e15)&&session.activePhase==='summary'&&!session.paused&&session.pausedAt===null))
+    assert(session.summaryTimeEstimated===undefined||boolean(session.summaryTimeEstimated))
     if(session.paused)assert(session.pausedAt!==null)
     if(session.status!=='active')assert(timestamp(session.finishedAt))
     if(session.activePhase==='rest')assert(session.restEndsAt!==null||session.restRemaining!==null)
@@ -91,8 +93,18 @@ export function validateState(s:any):asserts s is AppState {
       const plan=templateById[session.workoutTemplateId]!.exercises[i]!
       assert(object(b)&&b.exerciseId===plan.exerciseId&&integer(b.sets,20)&&b.sets>=1&&number(b.targetReps,1000)&&number(b.workingWeight,1000)&&number(b.minReps,1000)&&number(b.maxReps,1000)&&nullableNumber(b.previousWeight)&&integer(b.restSeconds,600)&&boolean(b.needsWarmup)&&integer(b.failures)&&typeof b.recommendation==='string')
       assert(!b.effort||['easy','normal','hard','failed','pain'].includes(b.effort))
+      assert((b.plannedSets===undefined)===(b.plannedWorkingWeight===undefined))
+      assert(b.plannedSets===undefined||(integer(b.plannedSets,b.sets)&&b.plannedSets>=1&&number(b.plannedWorkingWeight,1000)))
+      assert(b.extraEffort===undefined||(b.plannedSets!==undefined&&['easy','normal','hard','failed','pain'].includes(b.extraEffort)))
       assert(Array.isArray(b.results)&&b.results.length<=b.sets+1&&unique(b.results.map((r:any)=>r.id)))
       for(const r of b.results)assert(object(r)&&string(r.id)&&r.exerciseId===b.exerciseId&&integer(r.setNumber,b.sets)&&number(r.targetReps,1000)&&number(r.actualReps,1000)&&(r.actualRepsRight===undefined||number(r.actualRepsRight,1000))&&number(r.weight,1000)&&number(r.duration,1000)&&boolean(r.completed)&&boolean(r.skipped)&&r.completed!==r.skipped&&boolean(r.isWarmup)&&(!r.effort||['easy','normal','hard','failed','pain'].includes(r.effort)))
+      assert(unique(b.results.filter((r:any)=>!r.isWarmup).map((r:any)=>r.setNumber)))
+      for(const r of b.results){
+        assert(r.isWarmup?r.setNumber===0:r.setNumber>=1)
+        assert(r.isExtra===undefined||boolean(r.isExtra))
+        assert(!r.isExtra||(!r.isWarmup&&b.plannedSets!==undefined&&r.setNumber>b.plannedSets))
+        if(b.plannedSets!==undefined)assert(Boolean(r.isExtra)===(!r.isWarmup&&r.setNumber>b.plannedSets))
+      }
     })
   }
   for(const m of s.measurements)assert(object(m)&&string(m.id)&&date(m.date)&&number(m.weight,500)&&m.weight>0)

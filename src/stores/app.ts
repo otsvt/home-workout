@@ -5,7 +5,8 @@ import { LocalRepository, clone, emptyState, exportState, parseImport, validateS
 import { addDays, createEnrollment, dateKey, reschedule, uid } from '../domain/calendar'
 import { upsertMeasurement, validateBodyProfile, weightReminderOptions } from '../domain/bodyMetrics'
 import { programById } from '../data/programs'
-import { assessExercise, advanceTimer, completeSet, createSession, currentResult, finishSession, togglePause } from '../domain/session'
+import { assessExercise, advanceTimer, completeSet, createSession, currentResult, enterSummary, finishSession, togglePause } from '../domain/session'
+import { continueSession } from '../domain/continuation'
 import { migrateEquipment, withEquipmentPreset } from '../domain/equipment'
 import { setLocale, type Language } from '../i18n'
 import { updateUpcomingPrograms } from '../domain/programUpdates'
@@ -21,7 +22,9 @@ export const useAppStore = defineStore('app',()=>{
     const loaded=await repository.load()
     const migrated=migrateEquipment(loaded.settings,loaded.sessions.some(s=>s.status==='active'))
     const updated=updateUpcomingPrograms(loaded)
-    if(migrated||updated){const revision=loaded.revision;if(migrated)loaded.settings=migrated;loaded.revision++;validateState(loaded);await repository.save(loaded,revision)}
+    let frozen=false
+    for(const session of loaded.sessions)if(session.status==='active'&&session.activePhase==='summary')frozen=enterSummary(session)||frozen
+    if(migrated||updated||frozen){const revision=loaded.revision;if(migrated)loaded.settings=migrated;loaded.revision++;validateState(loaded);await repository.save(loaded,revision)}
     state.value=loaded;applyPreferences();ready.value=true
   }catch(e){fatal.value=true;error.value=`Не удалось открыть хранилище. Данные не перезаписаны. ${e instanceof Error?e.message:''}`}}
   function applyPreferences(){document.documentElement.dataset.theme=state.value.settings.theme;setLocale(state.value.settings.language??'ru')}
@@ -69,10 +72,13 @@ export const useAppStore = defineStore('app',()=>{
   const complete=(skipped=false)=>sessionAction((session,s)=>completeSet(session,s,skipped))
   const assess=(effort:Effort)=>sessionAction((session,s)=>assessExercise(session,s,effort))
   const pause=()=>sessionAction(s=>togglePause(s))
+  const continueWorkout=(exerciseIds:string[])=>sessionAction((session,s)=>continueSession(session,s,exerciseIds))
   const tick=async()=>{
     const session=active.value
-    if(!session||session.paused||busy.value)return false
+    if(!session||busy.value)return false
     const now=Date.now()
+    if(session.activePhase==='summary')return session.summaryStartedAt===undefined?sessionAction(s=>{enterSummary(s,now)}):false
+    if(session.paused)return false
     if((session.setEndsAt!==null&&now>=session.setEndsAt)||(session.activePhase==='rest'&&session.restRemaining===null&&session.restEndsAt!==null&&now>=session.restEndsAt)||(session.activePhase==='warmup'&&session.phaseEndsAt!==null&&now>=session.phaseEndsAt))return sessionAction(s=>{advanceTimer(s,now)})
     return false
   }
@@ -89,7 +95,7 @@ export const useAppStore = defineStore('app',()=>{
   },'Календарь перенесён с сохранением порядка занятий')
   async function importData(text:string) {
     const imported=parseImport(text)
-    return change(s=>{const revision=s.revision;Object.assign(s,imported);s.revision=revision;updateUpcomingPrograms(s)},'Резервная копия восстановлена')
+    return change(s=>{const revision=s.revision;Object.assign(s,imported);s.revision=revision;updateUpcomingPrograms(s);for(const session of s.sessions)if(session.status==='active'&&session.activePhase==='summary')enterSummary(session)},'Резервная копия восстановлена')
   }
   const reset=()=>change(s=>{const settings=s.settings,revision=s.revision;Object.assign(s,emptyState(),{settings,revision})},'Прогресс удалён. Инвентарь и настройки сохранены.')
   const addMeasurement=(weight:number,date:string)=>change(s=>{
@@ -105,5 +111,5 @@ export const useAppStore = defineStore('app',()=>{
     s.settings.weightReminderDays=days;delete s.settings.bodyReminderSnoozedUntil
   },'Напоминания сохранены')
   const snoozeBodyReminder=()=>change(s=>{s.settings.bodyReminderSnoozedUntil=addDays(dateKey(),1)})
-  return {state,ready,busy,error,notice,fatal,enrollment,program,active,next,init,change,configure,setLanguage,restoreEquipmentPreset,enroll,start,sessionAction,complete,assess,pause,tick,finish,move,importData,reset,addMeasurement,saveBodyProfile,setWeightReminder,snoozeBodyReminder,exportData:()=>exportState(state.value),currentResult}
+  return {state,ready,busy,error,notice,fatal,enrollment,program,active,next,init,change,configure,setLanguage,restoreEquipmentPreset,enroll,start,sessionAction,complete,assess,pause,continueWorkout,tick,finish,move,importData,reset,addMeasurement,saveBodyProfile,setWeightReminder,snoozeBodyReminder,exportData:()=>exportState(state.value),currentResult}
 })

@@ -6,7 +6,20 @@ import { uid } from './calendar'
 export const currentResult = (session:WorkoutSession) => session.exerciseResults[session.currentExerciseIndex]!
 export const isWarmupSet = (block:ExerciseResult) => block.needsWarmup&&!block.results.some(s=>s.isWarmup)
 export const remainingSeconds = (endsAt:number|null, now=Date.now()) => Math.max(0,Math.ceil(((endsAt??now)-now)/1000))
-export const elapsedSeconds = (session:WorkoutSession, now=Date.now()) => Math.max(0,Math.floor(((session.finishedAt ? Date.parse(session.finishedAt) : session.pausedAt??now)-Date.parse(session.startedAt)-session.pausedMs)/1000))
+export const elapsedSeconds = (session:WorkoutSession, now=Date.now()) => session.status!=='active'?session.duration:Math.max(0,Math.floor(((session.summaryStartedAt??session.pausedAt??now)-Date.parse(session.startedAt)-session.pausedMs)/1000))
+export const plannedSetCount = (block:ExerciseResult) => block.plannedSets??block.sets
+export const hasPendingSets = (block:ExerciseResult) => Array.from({length:block.sets},(_,i)=>i+1).some(n=>!block.results.some(r=>!r.isWarmup&&r.setNumber===n))
+
+export function enterSummary(session:WorkoutSession,now=Date.now()):boolean {
+  if(session.status!=='active'||(session.activePhase==='summary'&&session.summaryStartedAt!==undefined))return false
+  const stoppedAt=session.pausedAt??now
+  if(session.activePhase==='summary')session.summaryTimeEstimated=true
+  session.duration=elapsedSeconds(session,stoppedAt)
+  session.summaryStartedAt=stoppedAt;session.activePhase='summary'
+  session.restEndsAt=null;session.restRemaining=null;session.phaseEndsAt=null;session.setEndsAt=null;session.setRemaining=null
+  session.paused=false;session.pausedAt=null
+  return true
+}
 export function loadDraft(session:WorkoutSession, state:AppState) {
   const block = currentResult(session)
   if (!block) return
@@ -25,7 +38,7 @@ export function createSession(state:AppState,enrollment:ProgramEnrollment,schedu
     const pastEnrollment = state.enrollments.find(x=>x.id===pastSession?.enrollmentId)
     const pastWeek = pastEnrollment?.scheduledWorkouts.find(x=>x.id===pastSession?.scheduledId)?.week
     const recommendation = nextLoad(e,plan,previous,state.settings,scheduled.week===5||pastWeek===5)
-    return {...recommendation,exerciseId:e.id,sets:periodSets(plan.sets,scheduled.week),minReps:plan.minReps,maxReps:plan.maxReps,previousWeight:previous?.workingWeight??null,restSeconds:plan.restSeconds,needsWarmup:e.equipment==='barbell',results:[]}
+    return {...recommendation,exerciseId:e.id,sets:periodSets(plan.sets,scheduled.week),minReps:plan.minReps,maxReps:plan.maxReps,previousWeight:previous?.plannedWorkingWeight??previous?.workingWeight??null,restSeconds:plan.restSeconds,needsWarmup:e.equipment==='barbell',results:[]}
   })
   const session:WorkoutSession = {id:uid(),enrollmentId:enrollment.id,scheduledId:scheduled.id,workoutTemplateId:template.id,startedAt:new Date(now).toISOString(),duration:0,status:'active',exerciseResults,currentExerciseIndex:0,currentSetIndex:0,activePhase:'warmup',restEndsAt:null,restRemaining:null,phaseEndsAt:now+60_000,warmupIndex:0,paused:false,pausedAt:null,pausedMs:0,draftReps:0,draftRight:0,draftWeight:0,setEndsAt:null,setRemaining:null}
   loadDraft(session,state)
@@ -44,7 +57,7 @@ export function completeSet(session:WorkoutSession,state:AppState,skipped=false,
   if(!availableWeights(e,state.settings).includes(weight)) throw new Error('Этот вес недоступен. Обновите инвентарь в настройках.')
   const actual = session.draftReps, right=session.draftRight
   if(!Number.isFinite(actual)||actual<0||actual>1000||!Number.isFinite(right)||right<0||right>1000) throw new Error('Укажите результат от 0 до 1000.')
-  b.results.push({id:key,exerciseId:e.id,setNumber:warming?0:session.currentSetIndex+1,targetReps:target,actualReps:skipped?0:actual,...(e.unilateral?{actualRepsRight:skipped?0:right}:{}),weight,duration:e.measurementType==='seconds'&&!skipped?actual:0,completed:!skipped,skipped,isWarmup:warming})
+  b.results.push({id:key,exerciseId:e.id,setNumber:warming?0:session.currentSetIndex+1,targetReps:target,actualReps:skipped?0:actual,...(e.unilateral?{actualRepsRight:skipped?0:right}:{}),weight,duration:e.measurementType==='seconds'&&!skipped?actual:0,completed:!skipped,skipped,isWarmup:warming,...(!warming&&b.plannedSets!==undefined&&session.currentSetIndex>=b.plannedSets?{isExtra:true}:{})})
   session.setEndsAt=null;session.setRemaining=null
   if(!warming) b.workingWeight=weight
   if(warming) {loadDraft(session,state);startRest(session,60,now);return}
@@ -57,15 +70,17 @@ export function assessExercise(session:WorkoutSession,state:AppState,effort:Effo
   if(!['assessment','exercise'].includes(session.activePhase)||session.paused) return
   const block=currentResult(session)
   session.setEndsAt=null;session.setRemaining=null
-  block.effort=effort
-  block.results.forEach(r=>{r.effort=effort})
+  const extra=block.plannedSets!==undefined&&session.currentSetIndex>=block.plannedSets
+  if(extra){block.extraEffort=effort;block.results.filter(r=>r.isExtra&&r.effort===undefined).forEach(r=>{r.effort=effort})}
+  else {block.effort=effort;block.results.filter(r=>!r.isExtra).forEach(r=>{r.effort=effort})}
   // Skipping or stopping an exercise records every omitted working set explicitly.
-  for(let i=0;i<block.sets;i++) if(!block.results.some(r=>!r.isWarmup&&r.setNumber===i+1)) {
-    block.results.push({id:`${session.id}:${block.exerciseId}:${i}`,exerciseId:block.exerciseId,setNumber:i+1,targetReps:block.targetReps,actualReps:0,weight:block.workingWeight,duration:0,effort,completed:false,skipped:true,isWarmup:false})
+  for(let i=extra?block.plannedSets!:0;i<block.sets;i++) if(!block.results.some(r=>!r.isWarmup&&r.setNumber===i+1)) {
+    block.results.push({id:`${session.id}:${block.exerciseId}:${i}`,exerciseId:block.exerciseId,setNumber:i+1,targetReps:block.targetReps,actualReps:0,weight:block.workingWeight,duration:0,effort,completed:false,skipped:true,isWarmup:false,...(block.plannedSets!==undefined&&i>=block.plannedSets?{isExtra:true}:{})})
   }
   const rest=block.restSeconds
-  if(session.currentExerciseIndex+1>=session.exerciseResults.length) {session.activePhase='summary';session.restEndsAt=null;return}
-  session.currentExerciseIndex++;session.currentSetIndex=0
+  const next=session.exerciseResults.findIndex((candidate,index)=>index>session.currentExerciseIndex&&hasPendingSets(candidate))
+  if(next<0){enterSummary(session,now);return}
+  session.currentExerciseIndex=next;session.currentSetIndex=session.exerciseResults[next]!.results.filter(r=>!r.isWarmup).length
   loadDraft(session,state)
   startRest(session,rest,now)
 }
@@ -85,6 +100,7 @@ export function advanceTimer(session:WorkoutSession,now=Date.now()) {
   return false
 }
 export function togglePause(session:WorkoutSession,now=Date.now()) {
+  if(session.status!=='active'||session.activePhase==='summary')return
   if(session.paused) {
     const difference=now-session.pausedAt!
     session.pausedMs+=difference
@@ -96,9 +112,10 @@ export function togglePause(session:WorkoutSession,now=Date.now()) {
 }
 export function finishSession(session:WorkoutSession,enrollment:ProgramEnrollment,now=Date.now()) {
   if(session.status!=='active') return
+  enterSummary(session,now)
   session.duration=elapsedSeconds(session,now)
-  session.finishedAt=new Date(now).toISOString()
-  const full=session.exerciseResults.every(b=>b.results.filter(r=>r.completed&&!r.isWarmup).length===b.sets)
+  session.finishedAt=new Date(session.summaryStartedAt!).toISOString()
+  const full=session.exerciseResults.every(b=>b.results.filter(r=>r.completed&&!r.isWarmup&&!r.isExtra).length===plannedSetCount(b))
   session.status=full?'completed':'partial';session.activePhase='summary';session.restEndsAt=null;session.phaseEndsAt=null
   const scheduled=enrollment.scheduledWorkouts.find(s=>s.id===session.scheduledId)!
   scheduled.status=session.status;scheduled.sessionId=session.id

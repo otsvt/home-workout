@@ -33,11 +33,13 @@ export interface SetResult {
   id: string; exerciseId: string; setNumber: number; targetReps: number; actualReps: number
   actualRepsRight?: number; weight: number; duration: number; effort?: Effort
   completed: boolean; skipped: boolean; isWarmup: boolean
+  isExtra?: boolean
 }
 export interface ExerciseResult {
   exerciseId: string; targetReps: number; workingWeight: number; sets: number; minReps: number; maxReps: number
   previousWeight: number | null; restSeconds: number; needsWarmup: boolean; results: SetResult[]
   effort?: Effort; recommendation: string; failures: number
+  plannedSets?: number; plannedWorkingWeight?: number; extraEffort?: Effort
 }
 export interface WorkoutSession {
   id: string; enrollmentId: string; scheduledId: string; workoutTemplateId: string
@@ -47,6 +49,8 @@ export interface WorkoutSession {
   phaseEndsAt: number | null; warmupIndex: number; paused: boolean; pausedAt: number | null
   pausedMs: number; draftReps: number; draftRight: number; draftWeight: number
   setEndsAt: number | null; setRemaining: number | null
+  summaryStartedAt?: number
+  summaryTimeEstimated?: boolean
 }
 export interface EquipmentSettings {
   barbellWeight: number; availablePlates: { weight: number; count: number }[]

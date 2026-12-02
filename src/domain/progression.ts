@@ -15,13 +15,14 @@ export function nextLoad(exercise: Exercise, plan: WorkoutExercise, previous: Ex
   const weights = availableWeights(exercise, settings)
   const initial = settings.initialWeights[exercise.id]
   if (!previous) return {targetReps:plan.minReps,workingWeight:weights.includes(initial!) ? initial! : weights[0]!,failures:0,recommendation: exercise.equipment==='bodyweight' ? 'Начните с нижней границы диапазона.' : 'Перед первым рабочим подходом подберите лёгкий вес с запасом 2–3 повторения. Здесь указан минимальный доступный вес.'}
-  const sets = previous.results.filter(s=>!s.isWarmup)
-  const successful = sets.length===previous.sets && sets.every(s=>s.completed&&!s.skipped&&s.weight>=previous.workingWeight&&s.actualReps>=previous.targetReps&&(!exercise.unilateral||(s.actualRepsRight??0)>=previous.targetReps)) && ['easy','normal'].includes(previous.effort??'')
-  const currentWeight = weights.includes(previous.workingWeight) ? previous.workingWeight : weights.filter(w=>w<=previous.workingWeight).at(-1) ?? weights[0]!
+  const sets = previous.results.filter(s=>!s.isWarmup&&!s.isExtra)
+  const previousWeight=previous.plannedWorkingWeight??previous.workingWeight
+  const successful = sets.length===(previous.plannedSets??previous.sets) && sets.every(s=>s.completed&&!s.skipped&&s.weight>=previousWeight&&s.actualReps>=previous.targetReps&&(!exercise.unilateral||(s.actualRepsRight??0)>=previous.targetReps)) && ['easy','normal'].includes(previous.effort??'')
+  const currentWeight = weights.includes(previousWeight) ? previousWeight : weights.filter(w=>w<=previousWeight).at(-1) ?? weights[0]!
   const base = {targetReps:Math.min(plan.maxReps,Math.max(plan.minReps,previous.targetReps)),workingWeight:currentWeight, failures: successful ? 0 : previous.failures+1, recommendation:'Повторите текущую цель. Повышение нагрузки пока не требуется.'}
-  if (previous.effort==='pain') return {...base,recommendation:'При боли прекратите упражнение. Повышение нагрузки отключено; перед возвращением к нему выясните причину боли.'}
+  if (previous.effort==='pain'||previous.extraEffort==='pain'||previous.results.some(r=>r.isExtra&&r.effort==='pain')) return {...base,recommendation:'При боли прекратите упражнение. Повышение нагрузки отключено; перед возвращением к нему выясните причину боли.'}
   if (hold) return {...base,failures:previous.failures,recommendation:'Восстановительная неделя: меньше подходов, без увеличения нагрузки.'}
-  if (currentWeight!==previous.workingWeight) return {...base,recommendation:'Инвентарь изменился. Выбран доступный вес; оцените его лёгким пробным подходом.'}
+  if (currentWeight!==previousWeight) return {...base,recommendation:'Инвентарь изменился. Выбран доступный вес; оцените его лёгким пробным подходом.'}
   if (!successful) return {...base,recommendation:base.failures>=2 ? 'Цель не выполнена повторно. Рассмотрите снижение до предыдущего доступного веса.' : base.recommendation}
   if (base.targetReps<plan.maxReps) return {...base,targetReps:base.targetReps+1,recommendation:'Все подходы выполнены с запасом от 2 повторений: цель увеличена на 1.'}
   if (exercise.equipment==='bodyweight') return {...base,recommendation:'Верхняя граница достигнута. Сохраняйте текущую нагрузку и качество техники.'}
