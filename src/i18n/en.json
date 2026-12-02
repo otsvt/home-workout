@@ -719,5 +719,17 @@
   "Из них с собственным весом": "Of these, bodyweight repetitions",
   "Разминочные подходы не входят в рабочие подходы и тоннаж. Собственный вес учитывается отдельно.": "Warm-up sets are excluded from working sets and training volume. Bodyweight exercise is counted separately.",
   "Основной план выполнен": "Main workout completed",
-  "Основной план выполнен частично": "Main workout partly completed"
+  "Основной план выполнен частично": "Main workout partly completed",
+  "Лучший подход: повторения": "Best set: repetitions",
+  "Лучшее удержание: секунды": "Best hold: seconds",
+  "Секунды": "Seconds",
+  "Повторения на сторону": "Repetitions per side",
+  "Собственный вес. Показана длительность лучшего рабочего удержания в секундах.": "Bodyweight. Shows your longest working hold in seconds.",
+  "Показан лучший рабочий подход по меньшему результату из двух сторон.": "Shows your best working set using the lower repetition count of the two sides.",
+  "Собственный вес. Показано максимальное число повторений за один рабочий подход.": "Bodyweight. Shows your highest repetition count in a single working set.",
+  "Показано максимальное число повторений за один рабочий подход.": "Shows your highest repetition count in a single working set.",
+  "Сумма веса × повторения за занятие. Для двух гантелей учитываются обе; для односторонних движений — обе стороны.": "Total weight × repetitions for the session. Counts both dumbbells where used, and both sides for unilateral exercises.",
+  "Показан максимальный рабочий вес одной гантели за занятие.": "Shows your highest working weight per dumbbell in the session.",
+  "Показан максимальный общий вес штанги с грифом за занятие.": "Shows your highest total barbell weight, including the bar, in the session.",
+  "Разминочные и пропущенные подходы не учитываются.": "Warm-up and skipped sets are excluded."
 }
