@@ -54,7 +54,7 @@ async function adjustRest(seconds:number){await store.sessionAction(session=>{if
 async function restPause(){await store.sessionAction(session=>{if(session.restRemaining!==null){session.restEndsAt=Date.now()+session.restRemaining*1000;session.restRemaining=null}else{session.restRemaining=remainingSeconds(session.restEndsAt);session.restEndsAt=null}})}
 async function skipRest(){unlockAudio();await store.sessionAction(session=>{session.activePhase='exercise';session.restEndsAt=null;session.restRemaining=null})}
 async function finish(){if(await store.finish()){finishConfirm.value=false;await router.push(`/history?session=${store.state.sessions.at(-1)!.id}`)}}
-function assessment(effort:Effort){if(effort==='pain')store.notice='Прекратите это упражнение. Не продолжайте через боль. Повышение нагрузки отключено.';void store.assess(effort)}
+function assessment(effort:Effort){if(effort==='pain')store.notice=additionalSet.value?'Прекратите это упражнение. Не продолжайте через боль.':'Прекратите это упражнение. Не продолжайте через боль. Повышение нагрузки отключено.';void store.assess(effort)}
 async function pause(){await store.pause()}
 async function startSetTimer(){unlockAudio();await store.sessionAction(session=>{session.setEndsAt=Date.now()+Number(reps.value)*1000;session.setRemaining=null})}
 function keydown(event:KeyboardEvent){if(['INPUT','SELECT','TEXTAREA','BUTTON','A'].includes((event.target as HTMLElement)?.tagName)||finishConfirm.value||store.busy||s.value?.activePhase==='summary')return;if(event.code==='Space'){event.preventDefault();if(s.value?.activePhase==='exercise'&&!s.value.paused)void complete();else if(s.value?.activePhase==='rest')void skipRest()}else if(event.code==='KeyP'){event.preventDefault();void pause()}}

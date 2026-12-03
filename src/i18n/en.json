@@ -731,5 +731,7 @@
   "Сумма веса × повторения за занятие. Для двух гантелей учитываются обе; для односторонних движений — обе стороны.": "Total weight × repetitions for the session. Counts both dumbbells where used, and both sides for unilateral exercises.",
   "Показан максимальный рабочий вес одной гантели за занятие.": "Shows your highest working weight per dumbbell in the session.",
   "Показан максимальный общий вес штанги с грифом за занятие.": "Shows your highest total barbell weight, including the bar, in the session.",
-  "Разминочные и пропущенные подходы не учитываются.": "Warm-up and skipped sets are excluded."
+  "Разминочные и пропущенные подходы не учитываются.": "Warm-up and skipped sets are excluded.",
+  "Прекратите это упражнение. Не продолжайте через боль.": "Stop this exercise. Do not push through pain.",
+  "Для прогрессии используется основная часть. Дополнительные подходы сохраняются без оценки сложности и не меняют нагрузку следующего занятия.": "Progression uses the main workout. Additional sets are saved without a difficulty rating and do not change the load for your next session."
 }

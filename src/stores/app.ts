@@ -5,7 +5,7 @@ import { LocalRepository, clone, emptyState, exportState, parseImport, validateS
 import { addDays, createEnrollment, dateKey, reschedule, uid } from '../domain/calendar'
 import { upsertMeasurement, validateBodyProfile, weightReminderOptions } from '../domain/bodyMetrics'
 import { programById } from '../data/programs'
-import { assessExercise, advanceTimer, completeSet, createSession, currentResult, enterSummary, finishSession, togglePause } from '../domain/session'
+import { assessExercise, advanceExtraAssessment, advanceTimer, completeSet, createSession, currentResult, enterSummary, finishSession, togglePause } from '../domain/session'
 import { continueSession } from '../domain/continuation'
 import { migrateEquipment, withEquipmentPreset } from '../domain/equipment'
 import { setLocale, type Language } from '../i18n'
@@ -22,9 +22,12 @@ export const useAppStore = defineStore('app',()=>{
     const loaded=await repository.load()
     const migrated=migrateEquipment(loaded.settings,loaded.sessions.some(s=>s.status==='active'))
     const updated=updateUpcomingPrograms(loaded)
-    let frozen=false
-    for(const session of loaded.sessions)if(session.status==='active'&&session.activePhase==='summary')frozen=enterSummary(session)||frozen
-    if(migrated||updated||frozen){const revision=loaded.revision;if(migrated)loaded.settings=migrated;loaded.revision++;validateState(loaded);await repository.save(loaded,revision)}
+    let normalized=false
+    for(const session of loaded.sessions){
+      normalized=advanceExtraAssessment(session,loaded)||normalized
+      if(session.status==='active'&&session.activePhase==='summary')normalized=enterSummary(session)||normalized
+    }
+    if(migrated||updated||normalized){const revision=loaded.revision;if(migrated)loaded.settings=migrated;loaded.revision++;validateState(loaded);await repository.save(loaded,revision)}
     state.value=loaded;applyPreferences();ready.value=true
   }catch(e){fatal.value=true;error.value=`Не удалось открыть хранилище. Данные не перезаписаны. ${e instanceof Error?e.message:''}`}}
   function applyPreferences(){document.documentElement.dataset.theme=state.value.settings.theme;setLocale(state.value.settings.language??'ru')}
@@ -68,7 +71,7 @@ export const useAppStore = defineStore('app',()=>{
     if(scheduled.date!==dateKey()) reschedule(en,scheduled.id,dateKey(),currentProgram.fixedSchedule?currentProgram.schedule:s.settings.preferredDays.length?s.settings.preferredDays:currentProgram.schedule,dateKey(),currentProgram.fixedSchedule)
     const session=createSession(s,en,scheduled);scheduled.sessionId=session.id;s.sessions.push(session)
   })}
-  async function sessionAction(fn:(session:NonNullable<typeof active.value>,state:AppState)=>void) {return change(s=>{const session=s.sessions.find(x=>x.status==='active');if(session)fn(session,s)})}
+  async function sessionAction(fn:(session:NonNullable<typeof active.value>,state:AppState)=>void) {return change(s=>{const session=s.sessions.find(x=>x.status==='active');if(session){fn(session,s);advanceExtraAssessment(session,s)}})}
   const complete=(skipped=false)=>sessionAction((session,s)=>completeSet(session,s,skipped))
   const assess=(effort:Effort)=>sessionAction((session,s)=>assessExercise(session,s,effort))
   const pause=()=>sessionAction(s=>togglePause(s))
@@ -95,7 +98,7 @@ export const useAppStore = defineStore('app',()=>{
   },'Календарь перенесён с сохранением порядка занятий')
   async function importData(text:string) {
     const imported=parseImport(text)
-    return change(s=>{const revision=s.revision;Object.assign(s,imported);s.revision=revision;updateUpcomingPrograms(s);for(const session of s.sessions)if(session.status==='active'&&session.activePhase==='summary')enterSummary(session)},'Резервная копия восстановлена')
+    return change(s=>{const revision=s.revision;Object.assign(s,imported);s.revision=revision;updateUpcomingPrograms(s);for(const session of s.sessions){advanceExtraAssessment(session,s);if(session.status==='active'&&session.activePhase==='summary')enterSummary(session)}},'Резервная копия восстановлена')
   }
   const reset=()=>change(s=>{const settings=s.settings,revision=s.revision;Object.assign(s,emptyState(),{settings,revision})},'Прогресс удалён. Инвентарь и настройки сохранены.')
   const addMeasurement=(weight:number,date:string)=>change(s=>{

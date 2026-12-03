@@ -8,6 +8,10 @@ export const isWarmupSet = (block:ExerciseResult) => block.needsWarmup&&!block.r
 export const remainingSeconds = (endsAt:number|null, now=Date.now()) => Math.max(0,Math.ceil(((endsAt??now)-now)/1000))
 export const elapsedSeconds = (session:WorkoutSession, now=Date.now()) => session.status!=='active'?session.duration:Math.max(0,Math.floor(((session.summaryStartedAt??session.pausedAt??now)-Date.parse(session.startedAt)-session.pausedMs)/1000))
 export const plannedSetCount = (block:ExerciseResult) => block.plannedSets??block.sets
+export const isExtraSet = (session:WorkoutSession) => {
+  const block=currentResult(session)
+  return block.plannedSets!==undefined&&session.currentSetIndex>=block.plannedSets
+}
 export const hasPendingSets = (block:ExerciseResult) => Array.from({length:block.sets},(_,i)=>i+1).some(n=>!block.results.some(r=>!r.isWarmup&&r.setNumber===n))
 
 export function enterSummary(session:WorkoutSession,now=Date.now()):boolean {
@@ -61,7 +65,11 @@ export function completeSet(session:WorkoutSession,state:AppState,skipped=false,
   session.setEndsAt=null;session.setRemaining=null
   if(!warming) b.workingWeight=weight
   if(warming) {loadDraft(session,state);startRest(session,60,now);return}
-  if(session.currentSetIndex+1>=b.sets) {session.activePhase='assessment';return}
+  if(session.currentSetIndex+1>=b.sets) {
+    if(isExtraSet(session))advanceExercise(session,state,now)
+    else session.activePhase='assessment'
+    return
+  }
   session.currentSetIndex++
   loadDraft(session,state)
   startRest(session,b.restSeconds,now)
@@ -70,19 +78,31 @@ export function assessExercise(session:WorkoutSession,state:AppState,effort:Effo
   if(!['assessment','exercise'].includes(session.activePhase)||session.paused) return
   const block=currentResult(session)
   session.setEndsAt=null;session.setRemaining=null
-  const extra=block.plannedSets!==undefined&&session.currentSetIndex>=block.plannedSets
-  if(extra){block.extraEffort=effort;block.results.filter(r=>r.isExtra&&r.effort===undefined).forEach(r=>{r.effort=effort})}
+  const extra=isExtraSet(session)
+  // Extra work has no difficulty rating. An explicit pain action only records
+  // why it was stopped; it never changes the main workout's progression.
+  if(extra){if(effort==='pain')block.extraEffort='pain'}
   else {block.effort=effort;block.results.filter(r=>!r.isExtra).forEach(r=>{r.effort=effort})}
   // Skipping or stopping an exercise records every omitted working set explicitly.
   for(let i=extra?block.plannedSets!:0;i<block.sets;i++) if(!block.results.some(r=>!r.isWarmup&&r.setNumber===i+1)) {
-    block.results.push({id:`${session.id}:${block.exerciseId}:${i}`,exerciseId:block.exerciseId,setNumber:i+1,targetReps:block.targetReps,actualReps:0,weight:block.workingWeight,duration:0,effort,completed:false,skipped:true,isWarmup:false,...(block.plannedSets!==undefined&&i>=block.plannedSets?{isExtra:true}:{})})
+    block.results.push({id:`${session.id}:${block.exerciseId}:${i}`,exerciseId:block.exerciseId,setNumber:i+1,targetReps:block.targetReps,actualReps:0,weight:block.workingWeight,duration:0,...(!extra||effort==='pain'?{effort}:{}),completed:false,skipped:true,isWarmup:false,...(block.plannedSets!==undefined&&i>=block.plannedSets?{isExtra:true}:{})})
   }
-  const rest=block.restSeconds
+  advanceExercise(session,state,now)
+}
+function advanceExercise(session:WorkoutSession,state:AppState,now:number){
+  const rest=currentResult(session).restSeconds
   const next=session.exerciseResults.findIndex((candidate,index)=>index>session.currentExerciseIndex&&hasPendingSets(candidate))
   if(next<0){enterSummary(session,now);return}
   session.currentExerciseIndex=next;session.currentSetIndex=session.exerciseResults[next]!.results.filter(r=>!r.isWarmup).length
   loadDraft(session,state)
   startRest(session,rest,now)
+}
+// Resume old snapshots that were waiting for an extra-work rating without
+// inventing an effort value or changing the recorded results.
+export function advanceExtraAssessment(session:WorkoutSession,state:AppState,now=Date.now()):boolean {
+  if(session.status!=='active'||session.activePhase!=='assessment'||!isExtraSet(session))return false
+  advanceExercise(session,state,session.pausedAt??now)
+  return true
 }
 export function advanceTimer(session:WorkoutSession,now=Date.now()) {
   if(session.paused) return false

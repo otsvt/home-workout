@@ -4,7 +4,7 @@ import { exerciseById } from '../../src/data/exercises'
 import { createEnrollment } from '../../src/domain/calendar'
 import { continuationOptions, continueSession, plannedCompletion } from '../../src/domain/continuation'
 import { availableWeights, nextLoad } from '../../src/domain/progression'
-import { advanceTimer, assessExercise, completeSet, createSession, elapsedSeconds, enterSummary, finishSession, sessionStats, togglePause } from '../../src/domain/session'
+import { advanceExtraAssessment, advanceTimer, assessExercise, completeSet, createSession, elapsedSeconds, enterSummary, finishSession, sessionStats, togglePause } from '../../src/domain/session'
 import { clone, emptyState, exportState, parseImport, validateState } from '../../src/storage/repository'
 import type { AppState, Effort, WorkoutSession } from '../../src/domain/types'
 
@@ -60,6 +60,42 @@ describe('Время на экране итогов',()=>{
 })
 
 describe('Дополнительные подходы',()=>{
+  it('переходит между дополнительными упражнениями и на итоги без оценки сложности',()=>{
+    const {session,state,start}=fixture(),end=runToSummary(session,state,start,'easy')
+    const original=clone(session),ids=[session.exerciseResults[0]!.exerciseId,session.exerciseResults[2]!.exerciseId]
+    continueSession(session,state,ids,end+30_000)
+    for(const [position,id] of ids.entries()){
+      const now=session.restEndsAt!;advanceTimer(session,now)
+      expect(session.exerciseResults[session.currentExerciseIndex]!.exerciseId).toBe(id)
+      completeSet(session,state,false,now+10_000)
+      expect(session.activePhase).toBe(position===0?'rest':'summary')
+    }
+    for(const [index,block] of session.exerciseResults.entries()){
+      expect(block.effort).toBe(original.exerciseResults[index]!.effort)
+      expect(block.extraEffort).toBeUndefined()
+      expect(block.results.filter(r=>r.isExtra).every(r=>r.effort===undefined)).toBe(true)
+    }
+    expect(continuationOptions(session).map(b=>b.exerciseId)).toEqual(continuationOptions(original).map(b=>b.exerciseId))
+    expect(parseImport(exportState(state))).toEqual(state)
+  })
+  it('пропускает старый вопрос без выдуманной оценки, сохраняя паузу и результаты',()=>{
+    const {session,state,start}=fixture(),end=runToSummary(session,state,start)
+    continueSession(session,state,[session.exerciseResults[0]!.exerciseId,session.exerciseResults[2]!.exerciseId],end+30_000)
+    const now=session.restEndsAt!;advanceTimer(session,now);completeSet(session,state,false,now+10_000)
+    // Restore the state written by the previous version after the first extra set.
+    session.currentExerciseIndex=0;session.currentSetIndex=session.exerciseResults[0]!.sets-1;session.activePhase='assessment';session.restEndsAt=null
+    togglePause(session,now+11_000)
+    const results=clone(session.exerciseResults)
+    expect(advanceExtraAssessment(session,state,now+60_000)).toBe(true)
+    expect(session.currentExerciseIndex).toBe(2)
+    expect(session.activePhase).toBe('rest')
+    expect(session.paused).toBe(true)
+    expect(session.exerciseResults).toEqual(results)
+    togglePause(session,now+61_000)
+    expect(session.restEndsAt).toBe(now+61_000+session.exerciseResults[0]!.restSeconds*1000)
+    expect(advanceExtraAssessment(session,state,now+62_000)).toBe(false)
+    expect(()=>validateState(state)).not.toThrow()
+  })
   it('возобновляет время без просмотра итогов, использует те же упражнения и не повторяет разминку',()=>{
     const {session,state,start}=fixture(),end=runToSummary(session,state,start,'easy'),base=clone(session),ids=[session.exerciseResults[0]!.exerciseId,session.exerciseResults[2]!.exerciseId]
     const baseDuration=elapsedSeconds(session,end)
@@ -117,21 +153,43 @@ describe('Дополнительные подходы',()=>{
     session.exerciseResults[0]!.results.find(r=>!r.isWarmup)!.actualReps=0
     expect(continuationOptions(session).some(b=>b.exerciseId===session.exerciseResults[0]!.exerciseId)).toBe(false)
   })
-  it('дополнительный вес не переписывает основание прогрессии, но боль блокирует повышение',()=>{
+  it('дополнительные результаты и старые оценки не меняют следующую нагрузку',()=>{
     const {session,state,start}=fixture();let now=runToSummary(session,state,start,'easy')
     const block=session.exerciseResults[0]!,original=clone(block),exercise=exerciseById[block.exerciseId]!,plan=programs[0]!.workoutTemplates[0]!.exercises[0]!
     const recommendation=nextLoad(exercise,plan,original,state.settings)
     continueSession(session,state,[block.exerciseId],now+30_000)
     now=session.restEndsAt!;advanceTimer(session,now)
     session.draftWeight=availableWeights(exercise,state.settings).at(-1)!
-    completeSet(session,state,false,now+10_000);assessExercise(session,state,'normal',now+11_000)
+    completeSet(session,state,false,now+10_000)
+    expect(session.activePhase).toBe('summary')
     expect(block.workingWeight).not.toBe(original.workingWeight)
     expect(nextLoad(exercise,plan,block,state.settings)).toEqual(recommendation)
     continueSession(session,state,[block.exerciseId],now+60_000)
     now=session.restEndsAt!;advanceTimer(session,now)
-    completeSet(session,state,false,now+10_000);assessExercise(session,state,'pain',now+11_000)
-    expect(nextLoad(exercise,plan,block,state.settings).recommendation).toContain('При боли')
+    assessExercise(session,state,'pain',now+11_000)
+    expect(nextLoad(exercise,plan,block,state.settings)).toEqual(recommendation)
     expect(continuationOptions(session).some(b=>b.exerciseId===block.exerciseId)).toBe(false)
+    const extra=block.results.find(r=>r.isExtra)!
+    for(const effort of ['easy','normal','hard','failed','pain'] as const){
+      block.extraEffort=effort;extra.effort=effort
+      expect(nextLoad(exercise,plan,block,state.settings)).toEqual(recommendation)
+    }
+    block.effort='pain'
+    expect(nextLoad(exercise,plan,block,state.settings).recommendation).toContain('При боли')
+  })
+  it('недовыполненный или пропущенный бонус не снижает нагрузку и не меняет основной результат',()=>{
+    for(const skipped of [false,true]){
+      const {session,state,start}=fixture(),end=runToSummary(session,state,start)
+      const block=session.exerciseResults[0]!,exercise=exerciseById[block.exerciseId]!,plan=programs[0]!.workoutTemplates[0]!.exercises[0]!
+      const recommendation=nextLoad(exercise,plan,block,state.settings),base=clone(block)
+      continueSession(session,state,[block.exerciseId],end+30_000)
+      const now=session.restEndsAt!;advanceTimer(session,now);session.draftReps=0
+      completeSet(session,state,skipped,now+10_000)
+      expect(session.activePhase).toBe('summary')
+      expect(block.results.filter(r=>!r.isExtra)).toEqual(base.results)
+      expect(nextLoad(exercise,plan,block,state.settings)).toEqual(recommendation)
+      expect(plannedCompletion(session).complete).toBe(true)
+    }
   })
   it('отклоняет повреждённые метки дополнительных подходов в копии',()=>{
     const {session,state,start}=fixture();runToSummary(session,state,start)

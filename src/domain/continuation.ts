@@ -5,9 +5,9 @@ import { exerciseById } from '../data/exercises'
 export function continuationOptions(session:WorkoutSession){
   if(session.status!=='active'||session.activePhase!=='summary')return []
   return session.exerciseResults.filter(block=>{
-    if(block.sets>=20||!['easy','normal'].includes(block.effort??'')||hasPendingSets(block))return false
+    if(block.sets>=20||block.extraEffort==='pain'||!['easy','normal'].includes(block.effort??'')||hasPendingSets(block))return false
     const sets=block.results.filter(r=>!r.isWarmup)
-    return sets.length>0&&sets.every(r=>r.completed&&!r.skipped&&['easy','normal'].includes(r.effort??'')&&r.actualReps>=r.targetReps&&(!exerciseById[block.exerciseId]!.unilateral||(r.actualRepsRight??0)>=r.targetReps))
+    return sets.length>0&&sets.every(r=>r.completed&&!r.skipped&&(r.isExtra&&r.effort===undefined||['easy','normal'].includes(r.effort??''))&&r.actualReps>=r.targetReps&&(!exerciseById[block.exerciseId]!.unilateral||(r.actualRepsRight??0)>=r.targetReps))
   })
 }
 
