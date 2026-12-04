@@ -4,6 +4,7 @@ import { programById, previousTemplateIds, templateById } from '../data/programs
 import { exerciseById } from '../data/exercises'
 import { equipmentPreset, presetEquipment } from '../data/equipment'
 import { isBodyDate, validateBodyProfile, weightReminderOptions } from '../domain/bodyMetrics'
+import { quickWorkoutById } from '../data/quickWorkouts'
 
 export const defaultSettings = ():Settings => ({...presetEquipment(),configured:true,equipmentPresetId:equipmentPreset.id,preferredDays:[],sound:true,voice:false,theme:'dark',initialWeights:{},language:'ru'})
 export const emptyState = ():AppState => ({schemaVersion:1,revision:0,settings:defaultSettings(),enrollments:[],sessions:[],measurements:[]})
@@ -68,7 +69,7 @@ export function validateState(s:any):asserts s is AppState {
       assert(object(w)&&string(w.id)&&date(w.date)&&string(w.workoutTemplateId)&&templateById[w.workoutTemplateId]&&w.sequence===i+1&&w.week===Math.floor(i/p.workoutsPerWeek)+1&&(w.workoutTemplateId===recipe.id||w.workoutTemplateId===previousTemplateIds[recipe.id])&&['upcoming','completed','partial'].includes(w.status))
       if(i>0)assert(w.date>en.scheduledWorkouts[i-1].date,'В календаре нарушена последовательность занятий.')
       if(p.fixedSchedule)assert(p.schedule.includes(new Date(`${w.date}T12:00:00Z`).getUTCDay()),'Занятия этой программы должны приходиться на будние дни.')
-      if(w.sessionId)assert(s.sessions.some((x:any)=>x.id===w.sessionId&&x.enrollmentId===en.id&&x.scheduledId===w.id))
+      if(w.sessionId)assert(s.sessions.some((x:any)=>x.id===w.sessionId&&x.kind!=='quick'&&x.enrollmentId===en.id&&x.scheduledId===w.id))
     })
   }
   for(const session of s.sessions){
@@ -76,8 +77,12 @@ export function validateState(s:any):asserts s is AppState {
     assert(['active','completed','partial'].includes(session.status)&&['warmup','exercise','rest','assessment','summary'].includes(session.activePhase))
     const en=s.enrollments.find((e:any)=>e.id===session.enrollmentId)
     const scheduled=en?.scheduledWorkouts.find((w:any)=>w.id===session.scheduledId)
-    assert(scheduled&&scheduled.workoutTemplateId===session.workoutTemplateId&&scheduled.sessionId===session.id)
-    assert(session.status==='active'?scheduled.status==='upcoming':scheduled.status===session.status)
+    assert(session.kind===undefined||session.kind==='quick')
+    if(session.kind==='quick')assert(quickWorkoutById[session.workoutTemplateId]&&session.enrollmentId===undefined&&session.scheduledId===undefined)
+    else{
+      assert(!quickWorkoutById[session.workoutTemplateId]&&scheduled&&scheduled.workoutTemplateId===session.workoutTemplateId&&scheduled.sessionId===session.id)
+      assert(session.status==='active'?scheduled.status==='upcoming':scheduled.status===session.status)
+    }
     assert(Array.isArray(session.exerciseResults)&&session.exerciseResults.length===templateById[session.workoutTemplateId]!.exercises.length)
     assert(integer(session.currentExerciseIndex,session.exerciseResults.length-1)&&integer(session.currentSetIndex,20)&&integer(session.warmupIndex,6))
     assert(boolean(session.paused)&&nullableNumber(session.pausedAt)&&nullableNumber(session.restEndsAt)&&nullableNumber(session.restRemaining)&&nullableNumber(session.phaseEndsAt)&&number(session.pausedMs,1e15)&&number(session.duration))

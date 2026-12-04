@@ -1,6 +1,7 @@
 import type { Program, WorkoutExercise, WorkoutTemplate } from '../domain/types'
 import { exerciseById } from './exercises'
 import { estimateWorkoutDuration } from '../domain/duration'
+import { quickWorkouts } from './quickWorkouts'
 const work = (exerciseId: string, sets: number, minReps: number, maxReps = minReps): WorkoutExercise => {
   const e = exerciseById[exerciseId]!
   const restSeconds = ['deadlift', 'rdl', 'dumbbell-rdl'].includes(exerciseId) ? 180 : ['crunch', 'reverse-crunch', 'plank', 'glute-bridge'].includes(exerciseId) ? 60 : ['curl', 'raise', 'fly'].some(s => exerciseId.includes(s)) ? 90 : 120
@@ -75,7 +76,7 @@ export const programs: Program[] = [
   }
 ]
 export const programById = Object.fromEntries(programs.map(p => [p.id,p])) as Record<string,Program>
-export const templateById = Object.fromEntries([...previousTemplates,...programs.flatMap(p => p.workoutTemplates)].map(t=>[t.id,t])) as Record<string,WorkoutTemplate>
+export const templateById = Object.fromEntries([...previousTemplates,...programs.flatMap(p => p.workoutTemplates),...quickWorkouts].map(t=>[t.id,t])) as Record<string,WorkoutTemplate>
 export const warmup = [
   {name:'Шаги на месте', instruction:'Спокойно шагайте, постепенно подключая движения руками.', videoId:'warmup-march'},
   {name:'Круговые движения плечами', instruction:'Медленно вращайте плечами вперёд и назад, без боли.', videoId:'warmup-shoulders'},

@@ -42,7 +42,8 @@ export interface ExerciseResult {
   plannedSets?: number; plannedWorkingWeight?: number; extraEffort?: Effort
 }
 export interface WorkoutSession {
-  id: string; enrollmentId: string; scheduledId: string; workoutTemplateId: string
+  id: string; enrollmentId?: string; scheduledId?: string; workoutTemplateId: string
+  kind?: 'quick'
   startedAt: string; finishedAt?: string; duration: number; status: 'active' | 'completed' | 'partial'
   exerciseResults: ExerciseResult[]; currentExerciseIndex: number; currentSetIndex: number
   activePhase: Phase; restEndsAt: number | null; restRemaining: number | null

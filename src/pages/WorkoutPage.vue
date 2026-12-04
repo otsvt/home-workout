@@ -12,6 +12,7 @@ import { availableWeights, nextLoad } from '../domain/progression'
 import { signal, unlockAudio } from '../shared/audio'
 import ExerciseDemonstration from '../components/ExerciseDemonstration.vue'
 import WorkoutSummary from '../components/WorkoutSummary.vue'
+import QuickWorkouts from '../components/QuickWorkouts.vue'
 import { warmupVideoById } from '../data/warmupVideos'
 import { exerciseVideoById } from '../data/exerciseVideos'
 const store=useAppStore(),router=useRouter(),now=ref(Date.now()),finishConfirm=ref(false),reps=ref(0),right=ref(0),weight=ref(0)
@@ -36,14 +37,14 @@ const records=computed(()=>s.value?.exerciseResults.filter(block=>{
   const best=Math.max(0,...past)
   return past.length>0&&block.results.some(z=>z.completed&&!z.isWarmup&&(exerciseById[block.exerciseId]!.equipment==='bodyweight'?z.actualReps:z.weight)>best)
 })??[])
-const recommendations=computed(()=>s.value?.exerciseResults.map(block=>{
+const recommendations=computed(()=>(s.value?.kind==='quick'?[]:s.value?.exerciseResults.map(block=>{
   const enrollment=store.state.enrollments.find(en=>en.id===s.value!.enrollmentId)!
   const current=enrollment.scheduledWorkouts.find(w=>w.id===s.value!.scheduledId)!
   const scheduled=enrollment.scheduledWorkouts.find(w=>w.sequence>current.sequence&&templateById[w.workoutTemplateId]!.exercises.some(x=>x.exerciseId===block.exerciseId))
   const plan=templateById[scheduled?.workoutTemplateId??s.value!.workoutTemplateId]!.exercises.find(x=>x.exerciseId===block.exerciseId)!
   const next=nextLoad(exerciseById[block.exerciseId]!,plan,block,store.state.settings,scheduled?.week===5||current.week===5)
   return {exerciseId:block.exerciseId,name:exerciseById[block.exerciseId]!.name,...next}
-})??[])
+}))??[])
 watch(()=>[s.value?.id,s.value?.currentExerciseIndex,s.value?.currentSetIndex,s.value?.activePhase],()=>{
   reps.value=s.value?.draftReps??0;right.value=s.value?.draftRight??0;weight.value=s.value?.draftWeight??0
 },{immediate:true})
@@ -54,7 +55,7 @@ async function adjustRest(seconds:number){await store.sessionAction(session=>{if
 async function restPause(){await store.sessionAction(session=>{if(session.restRemaining!==null){session.restEndsAt=Date.now()+session.restRemaining*1000;session.restRemaining=null}else{session.restRemaining=remainingSeconds(session.restEndsAt);session.restEndsAt=null}})}
 async function skipRest(){unlockAudio();await store.sessionAction(session=>{session.activePhase='exercise';session.restEndsAt=null;session.restRemaining=null})}
 async function finish(){if(await store.finish()){finishConfirm.value=false;await router.push(`/history?session=${store.state.sessions.at(-1)!.id}`)}}
-function assessment(effort:Effort){if(effort==='pain')store.notice=additionalSet.value?'Прекратите это упражнение. Не продолжайте через боль.':'Прекратите это упражнение. Не продолжайте через боль. Повышение нагрузки отключено.';void store.assess(effort)}
+function assessment(effort:Effort){if(effort==='pain')store.notice=(additionalSet.value||s.value?.kind==='quick')?'Прекратите это упражнение. Не продолжайте через боль.':'Прекратите это упражнение. Не продолжайте через боль. Повышение нагрузки отключено.';void store.assess(effort)}
 async function pause(){await store.pause()}
 async function startSetTimer(){unlockAudio();await store.sessionAction(session=>{session.setEndsAt=Date.now()+Number(reps.value)*1000;session.setRemaining=null})}
 function keydown(event:KeyboardEvent){if(['INPUT','SELECT','TEXTAREA','BUTTON','A'].includes((event.target as HTMLElement)?.tagName)||finishConfirm.value||store.busy||s.value?.activePhase==='summary')return;if(event.code==='Space'){event.preventDefault();if(s.value?.activePhase==='exercise'&&!s.value.paused)void complete();else if(s.value?.activePhase==='rest')void skipRest()}else if(event.code==='KeyP'){event.preventDefault();void pause()}}
@@ -65,7 +66,7 @@ onBeforeUnmount(()=>{clearInterval(interval);document.removeEventListener('keydo
 <template>
   <section v-if="!s" class="panel empty"><Flag :size="36"/><h1>{{ $t("Нет начатой тренировки") }}</h1><p>{{ $t("Откройте ближайшее занятие на главной странице.") }}</p><RouterLink to="/" class="button primary">{{ $t("На главную") }}</RouterLink></section>
   <template v-else>
-    <div class="workout-header"><div><p class="eyebrow">{{$t(store.program?.name)}}</p><h1>{{$t(templateById[s.workoutTemplateId]!.name)}}</h1></div><div class="inline"><span v-if="s.activePhase!=='summary'" class="elapsed"><Timer :size="18"/>{{$t(time(elapsedSeconds(s,now)))}}</span><button v-if="s.activePhase!=='summary'" class="button secondary" :disabled="store.busy" @click="pause"><Play v-if="s.paused" :size="17"/><Pause v-else :size="17"/>{{$t(s.paused?'Продолжить':'Пауза')}}</button><button v-if="s.activePhase!=='summary'" class="icon-button" :aria-label="$t(&quot;Завершить тренировку досрочно&quot;)" @click="finishConfirm=true"><X :size="22"/></button></div></div>
+    <div class="workout-header"><div><p class="eyebrow">{{$t(s.kind==='quick'?'Короткая дополнительная тренировка':store.program?.name)}}</p><h1>{{$t(templateById[s.workoutTemplateId]!.name)}}</h1></div><div class="inline"><span v-if="s.activePhase!=='summary'" class="elapsed"><Timer :size="18"/>{{$t(time(elapsedSeconds(s,now)))}}</span><button v-if="s.activePhase!=='summary'" class="button secondary" :disabled="store.busy" @click="pause"><Play v-if="s.paused" :size="17"/><Pause v-else :size="17"/>{{$t(s.paused?'Продолжить':'Пауза')}}</button><button v-if="s.activePhase!=='summary'" class="icon-button" :aria-label="$t(&quot;Завершить тренировку досрочно&quot;)" @click="finishConfirm=true"><X :size="22"/></button></div></div>
     <div v-show="s.activePhase!=='summary'" class="workout-progress" :data-phase="s.activePhase" :data-step="`${s.activePhase}:${s.currentExerciseIndex}:${s.currentSetIndex}`"><div class="inline spread"><span>{{$t(s.activePhase==='warmup'?'Разминка':additionalSet?'Дополнительные подходы':`Упражнение ${s.currentExerciseIndex+1} из ${s.exerciseResults.length}`)}}</span><span>{{$t(progress)}}{{ $t("% · осталось") }} {{$t(remainingExercises)}} {{ $t("упражнений") }}</span></div><div class="progress-track"><div :style="{width:`${progress}%`}"></div></div></div>
     <div v-if="s.paused" class="panel empty"><Pause :size="44" class="accent"/><h2>{{ $t("Тренировка на паузе") }}</h2><p>{{ $t("Таймеры остановлены. Состояние сохранено.") }}</p><button class="button primary" :disabled="store.busy" @click="pause">{{ $t("Продолжить тренировку") }}</button></div>
     <section v-else-if="s.activePhase==='warmup'" class="panel training-focus warmup-focus">
@@ -108,6 +109,7 @@ onBeforeUnmount(()=>{clearInterval(interval);document.removeEventListener('keydo
         <section v-if="s.activePhase!=='assessment'" class="workout-sets"><h3>{{ $t('Подходы') }}</h3><div class="set-dots"><span v-for="n in b.sets" :key="n" :class="{done:b.results.some(r=>!r.isWarmup&&r.setNumber===n&&r.completed),skipped:b.results.some(r=>!r.isWarmup&&r.setNumber===n&&r.skipped),current:n===s.currentSetIndex+1,extra:n>(b.plannedSets??b.sets)}">{{ n }}</span></div><p>{{ $t('Отдых между подходами:') }} {{ b.restSeconds }} {{ $t('сек.') }}</p></section>
       </aside>
     </div>
+    <QuickWorkouts v-if="s.activePhase==='summary'"/>
     <div v-if="finishConfirm" class="modal-backdrop"><section class="modal panel stack" role="dialog" aria-modal="true" aria-labelledby="finish-title"><h2 id="finish-title">{{ $t("Завершить тренировку?") }}</h2><p>{{ $t("Выполненные подходы сохранятся. Незаконченная тренировка будет отмечена как частичная.") }}</p><button class="button primary" :disabled="store.busy" @click="finish">{{ $t("Сохранить и завершить") }}</button><button class="button secondary" @click="finishConfirm=false">{{ $t("Вернуться к тренировке") }}</button></section></div>
   </template>
 </template>

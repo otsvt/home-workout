@@ -733,5 +733,21 @@
   "Показан максимальный общий вес штанги с грифом за занятие.": "Shows your highest total barbell weight, including the bar, in the session.",
   "Разминочные и пропущенные подходы не учитываются.": "Warm-up and skipped sets are excluded.",
   "Прекратите это упражнение. Не продолжайте через боль.": "Stop this exercise. Do not push through pain.",
-  "Для прогрессии используется основная часть. Дополнительные подходы сохраняются без оценки сложности и не меняют нагрузку следующего занятия.": "Progression uses the main workout. Additional sets are saved without a difficulty rating and do not change the load for your next session."
+  "Для прогрессии используется основная часть. Дополнительные подходы сохраняются без оценки сложности и не меняют нагрузку следующего занятия.": "Progression uses the main workout. Additional sets are saved without a difficulty rating and do not change the load for your next session.",
+  "Короткая тренировка": "Short workout",
+  "Короткая дополнительная тренировка": "Short additional workout",
+  "Выберите группу мышц. Комплекс сохранится в истории отдельно от программы.": "Choose a muscle group. The workout is saved in your history separately from your program.",
+  "Группа мышц": "Muscle group",
+  "мин с разминкой и отдыхом": "min including warm-up and rest",
+  "Без оценки сложности и изменения нагрузки основной программы. Время включает разминку и отдых.": "No difficulty rating or change to your program load. The time estimate includes warm-up and rest.",
+  "Сохранить и начать комплекс": "Save and start this workout",
+  "Начать комплекс": "Start this workout",
+  "Выберите короткую тренировку из списка.": "Choose a short workout from the list.",
+  "Сначала завершите или продолжите начатую тренировку.": "Finish or resume the workout already in progress first.",
+  "Дополнительная тренировка: подберите комфортный вес с запасом 2–3 повторения. Она не меняет нагрузку основной программы.": "Additional workout: choose a comfortable weight with 2–3 repetitions in reserve. It does not change your program load.",
+  "Не найдена программа этой тренировки.": "The program for this workout could not be found.",
+  "Комплекс выполнен": "Workout completed",
+  "План выполнен": "Plan completed",
+  "План выполнен частично": "Plan partly completed",
+  "По комплексу": "Workout sets"
 }

@@ -5,7 +5,7 @@ import { LocalRepository, clone, emptyState, exportState, parseImport, validateS
 import { addDays, createEnrollment, dateKey, reschedule, uid } from '../domain/calendar'
 import { upsertMeasurement, validateBodyProfile, weightReminderOptions } from '../domain/bodyMetrics'
 import { programById } from '../data/programs'
-import { assessExercise, advanceExtraAssessment, advanceTimer, completeSet, createSession, currentResult, enterSummary, finishSession, togglePause } from '../domain/session'
+import { assessExercise, advanceExtraAssessment, advanceTimer, completeSet, createSession, currentResult, enterSummary, finishSession, startQuickWorkout, togglePause } from '../domain/session'
 import { continueSession } from '../domain/continuation'
 import { migrateEquipment, withEquipmentPreset } from '../domain/equipment'
 import { setLocale, type Language } from '../i18n'
@@ -76,6 +76,7 @@ export const useAppStore = defineStore('app',()=>{
   const assess=(effort:Effort)=>sessionAction((session,s)=>assessExercise(session,s,effort))
   const pause=()=>sessionAction(s=>togglePause(s))
   const continueWorkout=(exerciseIds:string[])=>sessionAction((session,s)=>continueSession(session,s,exerciseIds))
+  const startQuick=(templateId:string)=>change(s=>{startQuickWorkout(s,templateId)})
   const tick=async()=>{
     const session=active.value
     if(!session||busy.value)return false
@@ -114,5 +115,5 @@ export const useAppStore = defineStore('app',()=>{
     s.settings.weightReminderDays=days;delete s.settings.bodyReminderSnoozedUntil
   },'Напоминания сохранены')
   const snoozeBodyReminder=()=>change(s=>{s.settings.bodyReminderSnoozedUntil=addDays(dateKey(),1)})
-  return {state,ready,busy,error,notice,fatal,enrollment,program,active,next,init,change,configure,setLanguage,restoreEquipmentPreset,enroll,start,sessionAction,complete,assess,pause,continueWorkout,tick,finish,move,importData,reset,addMeasurement,saveBodyProfile,setWeightReminder,snoozeBodyReminder,exportData:()=>exportState(state.value),currentResult}
+  return {state,ready,busy,error,notice,fatal,enrollment,program,active,next,init,change,configure,setLanguage,restoreEquipmentPreset,enroll,start,sessionAction,complete,assess,pause,continueWorkout,startQuick,tick,finish,move,importData,reset,addMeasurement,saveBodyProfile,setWeightReminder,snoozeBodyReminder,exportData:()=>exportState(state.value),currentResult}
 })

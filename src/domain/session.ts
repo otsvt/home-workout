@@ -1,8 +1,9 @@
-import type { AppState, ExerciseResult, Effort, ProgramEnrollment, ScheduledWorkout, SetResult, WorkoutSession } from './types'
+import type { AppState, ExerciseResult, Effort, ProgramEnrollment, ScheduledWorkout, SetResult, WorkoutSession, WorkoutTemplate } from './types'
 import { exerciseById } from '../data/exercises'
 import { templateById, warmup } from '../data/programs'
 import { availableWeights, nextLoad, periodSets } from './progression'
 import { uid } from './calendar'
+import { quickWorkoutById } from '../data/quickWorkouts'
 export const currentResult = (session:WorkoutSession) => session.exerciseResults[session.currentExerciseIndex]!
 export const isWarmupSet = (block:ExerciseResult) => block.needsWarmup&&!block.results.some(s=>s.isWarmup)
 export const remainingSeconds = (endsAt:number|null, now=Date.now()) => Math.max(0,Math.ceil(((endsAt??now)-now)/1000))
@@ -35,17 +36,34 @@ export function loadDraft(session:WorkoutSession, state:AppState) {
 }
 export function createSession(state:AppState,enrollment:ProgramEnrollment,scheduled:ScheduledWorkout,now=Date.now()):WorkoutSession {
   const template = templateById[scheduled.workoutTemplateId]!
+  return buildSession(state,template,scheduled.week,{enrollmentId:enrollment.id,scheduledId:scheduled.id},now)
+}
+function buildSession(state:AppState,template:WorkoutTemplate,week:number,context:Pick<WorkoutSession,'enrollmentId'|'scheduledId'|'kind'>,now:number):WorkoutSession {
+  const quick=context.kind==='quick'
   const exerciseResults:ExerciseResult[] = template.exercises.map(plan=>{
     const e = exerciseById[plan.exerciseId]!
-    const pastSession = [...state.sessions].reverse().find(s=>s.status!=='active'&&s.exerciseResults.some(r=>r.exerciseId===e.id&&r.results.some(x=>!x.isWarmup)))
+    const pastSession = [...state.sessions].reverse().find(s=>s.status!=='active'&&(quick||s.kind!=='quick')&&s.exerciseResults.some(r=>r.exerciseId===e.id&&r.results.some(x=>!x.isWarmup)))
     const previous = pastSession?.exerciseResults.find(r=>r.exerciseId===e.id)
     const pastEnrollment = state.enrollments.find(x=>x.id===pastSession?.enrollmentId)
     const pastWeek = pastEnrollment?.scheduledWorkouts.find(x=>x.id===pastSession?.scheduledId)?.week
-    const recommendation = nextLoad(e,plan,previous,state.settings,scheduled.week===5||pastWeek===5)
-    return {...recommendation,exerciseId:e.id,sets:periodSets(plan.sets,scheduled.week),minReps:plan.minReps,maxReps:plan.maxReps,previousWeight:previous?.plannedWorkingWeight??previous?.workingWeight??null,restSeconds:plan.restSeconds,needsWarmup:e.equipment==='barbell',results:[]}
+    const weights=availableWeights(e,state.settings),baseline=previous?.plannedWorkingWeight??previous?.workingWeight??state.settings.initialWeights[e.id]??weights[0]!
+    const recommendation = quick?{targetReps:plan.minReps,workingWeight:weights.filter(w=>w<=baseline).at(-1)??weights[0]!,failures:0,recommendation:'Дополнительная тренировка: подберите комфортный вес с запасом 2–3 повторения. Она не меняет нагрузку основной программы.'}:nextLoad(e,plan,previous,state.settings,week===5||pastWeek===5)
+    return {...recommendation,exerciseId:e.id,sets:quick?plan.sets:periodSets(plan.sets,week),minReps:plan.minReps,maxReps:plan.maxReps,previousWeight:previous?.plannedWorkingWeight??previous?.workingWeight??null,restSeconds:plan.restSeconds,needsWarmup:e.equipment==='barbell',results:[]}
   })
-  const session:WorkoutSession = {id:uid(),enrollmentId:enrollment.id,scheduledId:scheduled.id,workoutTemplateId:template.id,startedAt:new Date(now).toISOString(),duration:0,status:'active',exerciseResults,currentExerciseIndex:0,currentSetIndex:0,activePhase:'warmup',restEndsAt:null,restRemaining:null,phaseEndsAt:now+60_000,warmupIndex:0,paused:false,pausedAt:null,pausedMs:0,draftReps:0,draftRight:0,draftWeight:0,setEndsAt:null,setRemaining:null}
+  const session:WorkoutSession = {id:uid(),...context,workoutTemplateId:template.id,startedAt:new Date(now).toISOString(),duration:0,status:'active',exerciseResults,currentExerciseIndex:0,currentSetIndex:0,activePhase:'warmup',restEndsAt:null,restRemaining:null,phaseEndsAt:now+60_000,warmupIndex:0,paused:false,pausedAt:null,pausedMs:0,draftReps:0,draftRight:0,draftWeight:0,setEndsAt:null,setRemaining:null}
   loadDraft(session,state)
+  return session
+}
+export function startQuickWorkout(state:AppState,templateId:string,now=Date.now()):WorkoutSession {
+  const template=quickWorkoutById[templateId]
+  if(!template)throw new Error('Выберите короткую тренировку из списка.')
+  const active=state.sessions.find(s=>s.status==='active')
+  if(active){
+    if(active.activePhase!=='summary')throw new Error('Сначала завершите или продолжите начатую тренировку.')
+    finishSession(active,state.enrollments.find(en=>en.id===active.enrollmentId),now)
+  }
+  const session=buildSession(state,template,2,{kind:'quick'},now)
+  state.sessions.push(session)
   return session
 }
 export function startRest(session:WorkoutSession,seconds:number,now=Date.now()) {
@@ -66,7 +84,7 @@ export function completeSet(session:WorkoutSession,state:AppState,skipped=false,
   if(!warming) b.workingWeight=weight
   if(warming) {loadDraft(session,state);startRest(session,60,now);return}
   if(session.currentSetIndex+1>=b.sets) {
-    if(isExtraSet(session))advanceExercise(session,state,now)
+    if(session.kind==='quick'||isExtraSet(session))advanceExercise(session,state,now)
     else session.activePhase='assessment'
     return
   }
@@ -82,10 +100,10 @@ export function assessExercise(session:WorkoutSession,state:AppState,effort:Effo
   // Extra work has no difficulty rating. An explicit pain action only records
   // why it was stopped; it never changes the main workout's progression.
   if(extra){if(effort==='pain')block.extraEffort='pain'}
-  else {block.effort=effort;block.results.filter(r=>!r.isExtra).forEach(r=>{r.effort=effort})}
+  else if(session.kind!=='quick'){block.effort=effort;block.results.filter(r=>!r.isExtra).forEach(r=>{r.effort=effort})}
   // Skipping or stopping an exercise records every omitted working set explicitly.
   for(let i=extra?block.plannedSets!:0;i<block.sets;i++) if(!block.results.some(r=>!r.isWarmup&&r.setNumber===i+1)) {
-    block.results.push({id:`${session.id}:${block.exerciseId}:${i}`,exerciseId:block.exerciseId,setNumber:i+1,targetReps:block.targetReps,actualReps:0,weight:block.workingWeight,duration:0,...(!extra||effort==='pain'?{effort}:{}),completed:false,skipped:true,isWarmup:false,...(block.plannedSets!==undefined&&i>=block.plannedSets?{isExtra:true}:{})})
+    block.results.push({id:`${session.id}:${block.exerciseId}:${i}`,exerciseId:block.exerciseId,setNumber:i+1,targetReps:block.targetReps,actualReps:0,weight:block.workingWeight,duration:0,...((!extra&&session.kind!=='quick')||effort==='pain'?{effort}:{}),completed:false,skipped:true,isWarmup:false,...(block.plannedSets!==undefined&&i>=block.plannedSets?{isExtra:true}:{})})
   }
   advanceExercise(session,state,now)
 }
@@ -100,7 +118,7 @@ function advanceExercise(session:WorkoutSession,state:AppState,now:number){
 // Resume old snapshots that were waiting for an extra-work rating without
 // inventing an effort value or changing the recorded results.
 export function advanceExtraAssessment(session:WorkoutSession,state:AppState,now=Date.now()):boolean {
-  if(session.status!=='active'||session.activePhase!=='assessment'||!isExtraSet(session))return false
+  if(session.status!=='active'||session.activePhase!=='assessment'||(session.kind!=='quick'&&!isExtraSet(session)))return false
   advanceExercise(session,state,session.pausedAt??now)
   return true
 }
@@ -130,18 +148,20 @@ export function togglePause(session:WorkoutSession,now=Date.now()) {
     session.paused=false;session.pausedAt=null
   } else {session.paused=true;session.pausedAt=now}
 }
-export function finishSession(session:WorkoutSession,enrollment:ProgramEnrollment,now=Date.now()) {
+export function finishSession(session:WorkoutSession,enrollment:ProgramEnrollment|undefined,now=Date.now()) {
   if(session.status!=='active') return
+  if(session.kind!=='quick'&&!enrollment)throw new Error('Не найдена программа этой тренировки.')
   enterSummary(session,now)
   session.duration=elapsedSeconds(session,now)
   session.finishedAt=new Date(session.summaryStartedAt!).toISOString()
   const full=session.exerciseResults.every(b=>b.results.filter(r=>r.completed&&!r.isWarmup&&!r.isExtra).length===plannedSetCount(b))
   session.status=full?'completed':'partial';session.activePhase='summary';session.restEndsAt=null;session.phaseEndsAt=null
-  const scheduled=enrollment.scheduledWorkouts.find(s=>s.id===session.scheduledId)!
+  if(session.kind==='quick')return
+  const scheduled=enrollment!.scheduledWorkouts.find(s=>s.id===session.scheduledId)!
   scheduled.status=session.status;scheduled.sessionId=session.id
-  const next=enrollment.scheduledWorkouts.find(s=>s.status==='upcoming')
-  enrollment.currentWeek=next?.week??8;enrollment.currentWorkout=next?.sequence??enrollment.scheduledWorkouts.length
-  if(!next)enrollment.status='completed'
+  const next=enrollment!.scheduledWorkouts.find(s=>s.status==='upcoming')
+  enrollment!.currentWeek=next?.week??8;enrollment!.currentWorkout=next?.sequence??enrollment!.scheduledWorkouts.length
+  if(!next)enrollment!.status='completed'
 }
 export function setVolume(result:SetResult,exerciseId:string) {
   if(!result.completed||result.isWarmup) return 0

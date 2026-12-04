@@ -3,7 +3,7 @@ import { enterSummary, hasPendingSets, loadDraft, plannedSetCount, startRest } f
 import { exerciseById } from '../data/exercises'
 
 export function continuationOptions(session:WorkoutSession){
-  if(session.status!=='active'||session.activePhase!=='summary')return []
+  if(session.status!=='active'||session.activePhase!=='summary'||session.kind==='quick')return []
   return session.exerciseResults.filter(block=>{
     if(block.sets>=20||block.extraEffort==='pain'||!['easy','normal'].includes(block.effort??'')||hasPendingSets(block))return false
     const sets=block.results.filter(r=>!r.isWarmup)
