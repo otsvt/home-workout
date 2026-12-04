@@ -22,9 +22,33 @@ const previousTemplates = [
   hourTemplate('five-lower-b', 'Ноги B', ['Ноги','Ягодицы','Икры','Пресс'], [
     work('deadlift',2,6,8),work('dumbbell-squat',3,10,15),work('split-squat',3,10),
     work('glute-bridge',3,12,15),work('calf-raise',3,15,20),work('reverse-crunch',3,12,15)
+  ]),
+  hourTemplate('five-push-v2', 'Приседания и жим · ноги, грудь, плечи', ['Ноги','Ягодицы','Грудь','Плечи','Трицепс','Пресс'], [
+    work('sumo-squat',3,10,15),work('floor-press',4,8,12),work('overhead-press',3,8,12),
+    work('lateral-raise',2,12,15),work('close-pushup',2,8,15),work('crunch',2,15,20)
+  ]),
+  hourTemplate('five-lower-a', 'Ноги A', ['Ноги','Ягодицы','Икры','Пресс'], [
+    work('goblet-squat',3,10,15),work('rdl',3,8,12),work('reverse-lunge',2,8,12),
+    work('glute-bridge',2,12,15),work('calf-raise',3,15,20),work('plank',3,30,45)
+  ]),
+  hourTemplate('five-lower-b-v2', 'Ноги B · приседания и задняя поверхность бедра', ['Ноги','Ягодицы','Икры','Пресс'], [
+    work('dumbbell-squat',3,10,15),work('dumbbell-rdl',3,8,12),work('split-squat',2,10),
+    work('glute-bridge',3,12,15),work('calf-raise',3,15,20),work('reverse-crunch',3,12,15)
   ])
 ]
-export const previousTemplateIds:Record<string,string>={'five-push-v2':'five-push','five-lower-b-v2':'five-lower-b'}
+export const previousTemplateIds:Record<string,string>={
+  'five-push-v2':'five-push','five-lower-b-v2':'five-lower-b',
+  'five-full-a-v1':'five-push-v2','five-full-b-v1':'five-lower-a','five-full-c-v1':'five-lower-b-v2'
+}
+export function isPreviousTemplate(currentId:string,candidateId:string):boolean {
+  const visited=new Set<string>()
+  let previous=previousTemplateIds[currentId]
+  while(previous&&!visited.has(previous)){
+    if(previous===candidateId)return true
+    visited.add(previous);previous=previousTemplateIds[previous]
+  }
+  return false
+}
 export const programs: Program[] = [
   {
     id: 'full-body', name: 'Full Body — набор массы', description: 'Три тренировки на всё тело: понедельник, среда, пятница.', difficulty: 'Начальный', durationWeeks: 8, workoutsPerWeek: 3,
@@ -47,30 +71,36 @@ export const programs: Program[] = [
   },
   {
     id: 'five-day', name: '5 дней в неделю',
-    description: 'Понедельник–пятница, около часа. Три занятия с нагрузкой на ноги; выходные — отдых.',
+    description: 'Понедельник–пятница. В занятиях 1, 3 и 5 — ноги и верх тела; выходные — отдых. Длительность зависит от состава занятия.',
     difficulty: 'Средний', durationWeeks: 8, workoutsPerWeek: 5,
     equipment: ['barbell', 'dumbbell', 'bodyweight'], schedule: [1,2,3,4,5], fixedSchedule: true,
-    progressionRules: 'Двойная прогрессия. Недели 1 и 5 — сокращённый объём; занятия короче часа.',
+    progressionRules: 'Двойная прогрессия. Недели 1 и 5 — сокращённый объём. Расширенные занятия на всё тело дольше занятий на верх тела.',
     workoutTemplates: [
-      hourTemplate('five-push-v2', 'Приседания и жим · ноги, грудь, плечи', ['Ноги','Ягодицы','Грудь','Плечи','Трицепс','Пресс'], [
-        work('sumo-squat',3,10,15),work('floor-press',4,8,12),work('overhead-press',3,8,12),
-        work('lateral-raise',2,12,15),work('close-pushup',2,8,15),work('crunch',2,15,20)
+      hourTemplate('five-full-a-v1', 'Всё тело A · приседания, жим и тяга', ['Ноги','Ягодицы','Икры','Грудь','Спина','Плечи','Бицепс','Трицепс','Пресс'], [
+        work('sumo-squat',3,10,15),work('floor-press',4,8,12),work('dumbbell-row',2,10,12),
+        work('overhead-press',3,8,12),work('glute-bridge',2,12,15),work('lateral-raise',2,12,15),
+        work('rear-fly',2,12,15),work('hammer-curl',2,10,15),work('close-pushup',2,8,15),
+        work('calf-raise',2,15,20),work('crunch',2,15,20)
       ]),
       hourTemplate('five-pull', 'Тяга · спина, бицепс', ['Спина','Бицепс','Задняя дельта','Пресс'], [
         work('barbell-row',3,8,12), work('single-row',3,10,12), work('rear-fly',3,12,15),
         work('barbell-curl',2,10,12), work('hammer-curl',2,10,12), work('reverse-crunch',3,12,15)
       ]),
-      hourTemplate('five-lower-a', 'Ноги A', ['Ноги','Ягодицы','Икры','Пресс'], [
-        work('goblet-squat',3,10,15), work('rdl',3,8,12), work('reverse-lunge',2,8,12),
-        work('glute-bridge',2,12,15), work('calf-raise',3,15,20), work('plank',3,30,45)
+      hourTemplate('five-full-b-v1', 'Всё тело B · ноги, грудь и спина', ['Ноги','Ягодицы','Икры','Грудь','Спина','Плечи','Бицепс','Трицепс','Пресс'], [
+        work('goblet-squat',3,10,15),work('floor-press',2,8,12),work('rdl',3,8,12),
+        work('dumbbell-row',2,10,12),work('reverse-lunge',2,8,12),work('overhead-press',2,8,12),
+        work('glute-bridge',2,12,15),work('hammer-curl',2,10,15),work('calf-raise',3,15,20),
+        work('pushup',2,8,15),work('plank',3,30,45)
       ]),
       hourTemplate('five-upper', 'Верх тела', ['Грудь','Спина','Плечи','Руки'], [
         work('neutral-press',3,8,12), work('single-row',3,10,12), work('overhead-press',2,8,12),
         work('rear-fly',2,12,15), work('dumbbell-curl',2,10,15), work('pushup',2,8,15), work('lateral-raise',2,12,15)
       ]),
-      hourTemplate('five-lower-b-v2', 'Ноги B · приседания и задняя поверхность бедра', ['Ноги','Ягодицы','Икры','Пресс'], [
-        work('dumbbell-squat',3,10,15),work('dumbbell-rdl',3,8,12),work('split-squat',2,10),
-        work('glute-bridge',3,12,15), work('calf-raise',3,15,20), work('reverse-crunch',3,12,15)
+      hourTemplate('five-full-c-v1', 'Всё тело C · ноги, спина и руки', ['Ноги','Ягодицы','Икры','Грудь','Спина','Плечи','Бицепс','Трицепс','Пресс'], [
+        work('dumbbell-squat',3,10,15),work('neutral-press',2,10,12),work('dumbbell-rdl',3,8,12),
+        work('single-row',2,10,12),work('split-squat',2,10),work('lateral-raise',2,12,15),
+        work('glute-bridge',3,12,15),work('dumbbell-curl',2,10,15),work('calf-raise',3,15,20),
+        work('close-pushup',2,8,15),work('reverse-crunch',3,12,15)
       ])
     ]
   }

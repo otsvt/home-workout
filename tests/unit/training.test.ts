@@ -74,10 +74,11 @@ describe('Готовые программы и календарь',()=>{
   })
   it('время пятидневки учитывает разминку, отдых, обе стороны и смену весов',()=>{
     const p=programs.find(p=>p.id==='five-day')!
-    for(const t of p.workoutTemplates){
+    for(const [index,t] of p.workoutTemplates.entries()){
       const timing=workoutTiming(t,2)
       expect(timing.totalSeconds/60).toBeGreaterThanOrEqual(55)
-      expect(timing.totalSeconds/60).toBeLessThanOrEqual(65)
+      if([0,2,4].includes(index))expect(timing.totalSeconds/60).toBeGreaterThan(80)
+      else expect(timing.totalSeconds/60).toBeLessThanOrEqual(65)
       expect(timing.warmupSeconds).toBeGreaterThanOrEqual(360)
       expect(timing.restSeconds).toBeGreaterThan(1000)
       expect(estimateWorkoutDuration(t,1)).toBeLessThan(estimateWorkoutDuration(t,2))

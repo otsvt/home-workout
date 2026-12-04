@@ -749,5 +749,11 @@
   "Комплекс выполнен": "Workout completed",
   "План выполнен": "Plan completed",
   "План выполнен частично": "Plan partly completed",
-  "По комплексу": "Workout sets"
+  "По комплексу": "Workout sets",
+  "Понедельник–пятница. В занятиях 1, 3 и 5 — ноги и верх тела; выходные — отдых. Длительность зависит от состава занятия.": "Monday to Friday. Sessions 1, 3 and 5 train legs and upper body; rest on weekends. Duration depends on the session.",
+  "Двойная прогрессия. Недели 1 и 5 — сокращённый объём. Расширенные занятия на всё тело дольше занятий на верх тела.": "Double progression. Reduced volume in weeks 1 and 5. Expanded full-body sessions take longer than upper-body sessions.",
+  "Всё тело A · приседания, жим и тяга": "Full body A · squats, presses and rows",
+  "Всё тело B · ноги, грудь и спина": "Full body B · legs, chest and back",
+  "Всё тело C · ноги, спина и руки": "Full body C · legs, back and arms",
+  "Занятия с упражнениями на ноги": "Sessions including leg exercises"
 }
